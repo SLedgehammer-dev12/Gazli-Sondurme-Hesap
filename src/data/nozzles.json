@@ -1,0 +1,28 @@
+{
+  "_note": "ŞEMATİK değerler – gerçek projede üretici nozul listesinden (UL/FM onayı veya EN 15004-1 Ek C nozul kapsama/yükseklik testi) doğrulanmalıdır. verified=false olan kayıtlar örnek kabul edilmelidir.",
+  "defaultModel": "360-standart",
+  "models": [
+    {
+      "id": "360-standart",
+      "label": "360° tavan nozulu (şematik)",
+      "pattern": "360",
+      "maxAreaM2": 9.0,
+      "maxHeightM": 4.9,
+      "maxSpacingM": 3.0,
+      "radiusM": 1.7,
+      "verified": false,
+      "source": "ÖRNEK – üretici listesinden doğrulanacak (maks. yükseklik tipik 4.9 m / 16 ft)"
+    },
+    {
+      "id": "180-standart",
+      "label": "180° yan duvar nozulu (şematik)",
+      "pattern": "180",
+      "maxAreaM2": 6.0,
+      "maxHeightM": 4.9,
+      "maxSpacingM": 2.5,
+      "radiusM": 1.4,
+      "verified": false,
+      "source": "ÖRNEK – üretici listesinden doğrulanacak"
+    }
+  ]
+}

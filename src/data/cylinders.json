@@ -1,0 +1,19 @@
+{
+  "halocarbon": [
+    { "id": "40L", "label": "40 L tüp", "volumeL": 40 },
+    { "id": "80L", "label": "80 L tüp", "volumeL": 80 },
+    { "id": "120L", "label": "120 L tüp", "volumeL": 120 },
+    { "id": "140L", "label": "140 L tüp", "volumeL": 140 }
+  ],
+  "inert": [
+    { "id": "80L-200bar", "label": "80 L – 200 bar", "capacityM3": 15.5 },
+    { "id": "80L-300bar", "label": "80 L – 300 bar", "capacityM3": 23.0 },
+    { "id": "140L-300bar", "label": "140 L – 300 bar", "capacityM3": 40.0 }
+  ],
+  "co2": [
+    { "id": "CO2-40L", "label": "40 L (yüksek basınç)", "capacityKg": 24 },
+    { "id": "CO2-68L", "label": "68 L (yüksek basınç)", "capacityKg": 45 },
+    { "id": "CO2-LP", "label": "Düşük basınç tankı (örnek)", "capacityKg": 1000 }
+  ],
+  "_note": "Halokarbon tüpler hacim (L) olarak tanımlıdır; kapasite = gaz dolum yoğunluğu (kg/L) × hacim. İnert ve CO₂ kapasiteleri örnektir."
+}

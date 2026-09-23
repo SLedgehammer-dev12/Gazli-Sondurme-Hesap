@@ -1,0 +1,34 @@
+appId: com.sledgehammer.gazlisondurme
+# Paket/çalıştırılabilir adı ASCII olmalı: Türkçe karakterli uygulama yolu
+# Electron/V8'i başlangıçta çökertiyor (SIGTRAP). Görünen ad CFBundleDisplayName ile Türkçe.
+productName: Gazli-Sondurme-Hesap
+copyright: © 2026 SLedgehammer-dev12
+asar: true
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+  - '!node_modules/**/*'
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.ico
+portable:
+  artifactName: Gazli-Sondurme-Hesap.v${version}.exe
+mac:
+  target:
+    - target: dmg
+      arch:
+        - arm64
+  category: public.app-category.utilities
+  icon: build/icon.icns
+  identity: null
+  extendInfo:
+    CFBundleDisplayName: Gazlı Söndürme Hesap Aracı
+dmg:
+  artifactName: Gazli-Sondurme-Hesap.v${version}-arm64.dmg

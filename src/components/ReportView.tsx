@@ -1,0 +1,194 @@
+import {
+  cylinderCount,
+  hazardLabel,
+  type CalcInput,
+  type CalcResult,
+  type CalcStep,
+  type CylinderOption,
+  type GasDef,
+} from '../lib/calc';
+import { APP_VERSION } from '../lib/version';
+
+export interface ReportViewProps {
+  input: CalcInput;
+  gas: GasDef;
+  standardLabel: string;
+  gasRefLabel: string;
+  steps: CalcStep[];
+  result: CalcResult;
+  cylOptions: CylinderOption[];
+  cylCount: number;
+  cylSelectedLabel: string;
+  generatedAt: string;
+}
+
+/**
+ * Yazdırma (PDF) için A4 raporu. Ekranda gizlidir, @media print'te görünür.
+ * Aynı hesap adımları ekrandakiyle paylaşılır (buildCalcSteps).
+ */
+export default function ReportView(props: ReportViewProps) {
+  const { input, gas, standardLabel, gasRefLabel, steps, result, cylOptions, cylCount, cylSelectedLabel, generatedAt } =
+    props;
+  const needed = gas.category === 'inert' ? (result.agentM3 ?? 0) : (result.agentKg ?? 0);
+  const voidText =
+    [
+      input.floorVoid
+        ? `döşeme ${input.floorVoid.heightM} m (${input.floorVoid.protected ? 'korumalı' : 'korumasız'})`
+        : null,
+      input.ceilingVoid
+        ? `tavan ${input.ceilingVoid.heightM} m (${input.ceilingVoid.protected ? 'korumalı' : 'korumasız'})`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(', ') || '—';
+
+  const rows: [string, string][] = [
+    ['Standart', `${standardLabel} (${gasRefLabel})`],
+    ['Söndürme gazı', `${gas.name}${gas.designVerified ? '' : ' — DOĞRULANMADI'}`],
+    ['Tehlike sınıfı', hazardLabel(input.standard, input.hazard)],
+    ['Mahal (L×W×H)', `${input.L} × ${input.W} × ${input.H} m`],
+    ['Boşluklar', voidText],
+    ['Geçirimsiz hacim', `${input.deductM3} m³`],
+    ['Rakım / Sıcaklık', `${input.altitudeM} m / ${input.tempC} °C`],
+    ['İnsanlı mahal', input.occupied ? 'Evet' : 'Hayır'],
+    ['Sızdırmazlık / Hold-time', `${input.sealing ?? 'orta'} / ${input.holdTimeMin ?? 10} dk`],
+  ];
+  if ((input.openingAreaM2 ?? 0) > 0) {
+    rows.push(['Kapatılamayan açıklık', `${input.openingAreaM2} m² (taban kotu ${input.openingHeightM ?? 0} m)`]);
+  }
+  if ((input.ventAirflowM3Min ?? 0) > 0) {
+    rows.push(['Kapatılamayan havalandırma', `${input.ventAirflowM3Min} m³/dk`]);
+  }
+
+  return (
+    <div className="report">
+      <header className="report-head">
+        <h1>Gazlı Söndürme Hesap Raporu</h1>
+        <p>
+          Toplam taşkın (total flooding) ön hesabı · v{APP_VERSION} · {generatedAt}
+        </p>
+      </header>
+
+      <section>
+        <h2>1 · Girdiler</h2>
+        <table className="report-table">
+          <tbody>
+            {rows.map(([k, v]) => (
+              <tr key={k}>
+                <th>{k}</th>
+                <td>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>2 · Hesap Adımları</h2>
+        <ol className="report-steps">
+          {steps.map((s) => (
+            <li key={s.no}>
+              <b>{s.title}</b>
+              <br />
+              <code>{s.detail}</code>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section>
+        <h2>3 · Sonuç</h2>
+        <table className="report-table">
+          <tbody>
+            <tr>
+              <th>Net hacim</th>
+              <td>{result.vNet} m³</td>
+            </tr>
+            <tr>
+              <th>Tasarım konsantrasyonu</th>
+              <td>%{result.designC}</td>
+            </tr>
+            {(result.compensationKg ?? 0) > 0 && (
+              <>
+                <tr>
+                  <th>Temel miktar (telafi hariç)</th>
+                  <td>{result.baseAgentKg} kg</td>
+                </tr>
+                <tr>
+                  <th>Telafi (açıklık + havalandırma)</th>
+                  <td>
+                    {result.openingCompKg} + {result.ventCompKg} = {result.compensationKg} kg
+                  </td>
+                </tr>
+              </>
+            )}
+            <tr>
+              <th>Gerekli gaz</th>
+              <td>
+                {gas.category === 'inert' ? `${result.agentM3} m³ (≈ ${result.agentKg} kg)` : `${result.agentKg} kg`}
+              </td>
+            </tr>
+            {result.o2After !== null && (
+              <tr>
+                <th>Deşarj sonrası O₂</th>
+                <td>%{result.o2After}</td>
+              </tr>
+            )}
+            <tr>
+              <th>Deşarj süresi (şematik)</th>
+              <td>{result.dischargeTimeS} s</td>
+            </tr>
+            <tr>
+              <th>Tahliye kapağı (şematik)</th>
+              <td>≈ {result.ventAreaM2} m²</td>
+            </tr>
+            <tr>
+              <th>Seçili tüp</th>
+              <td>
+                {cylSelectedLabel} × {cylCount} adet
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <table className="report-table">
+          <thead>
+            <tr>
+              <th>Tüp</th>
+              <th>Kapasite</th>
+              <th>Adet</th>
+            </tr>
+          </thead>
+          <tbody>
+            {cylOptions.map((c) => (
+              <tr key={c.id}>
+                <td>{c.label}</td>
+                <td>
+                  {c.capacity} {c.unit}
+                </td>
+                <td>{cylinderCount(needed, c.capacity)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>4 · Güvenlik ve Uyarılar</h2>
+        <ul className="report-safety">
+          {result.safety.messages.map((m, i) => (
+            <li key={i}>{m}</li>
+          ))}
+        </ul>
+      </section>
+
+      <footer className="report-foot">
+        <p>
+          <b>Yasal uyarı:</b> Bu rapor ön mühendislik hesabıdır. Konsantrasyon tabloları örnek değerler içerir
+          (doğrulanmadı olarak işaretlenmiştir). Gerçek projelendirmede satın alınmış güncel NFPA/EN/ISO standartları,
+          üretici onaylı akış (flow calculation) yazılımı, sızdırmazlık (door-fan) testi, EN ISO 21805 tahliye kapağı
+          hesabı ve yetkili mühendis onayı zorunludur.
+        </p>
+      </footer>
+    </div>
+  );
+}
