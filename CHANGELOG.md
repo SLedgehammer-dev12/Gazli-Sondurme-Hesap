@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-09-23 (macOS paket imzası düzeltmesi)
+
+### 🐛 Düzeltilenler (Fixed)
+
+- **macOS "hasar görmüş" hatası giderildi:** DMG içindeki uygulama artık ad-hoc olarak imzalanıyor
+  (`identity: '-'`); tarayıcıyla indirilen paket Gatekeeper tarafından "hasarlı" sayılmaz ve
+  **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç** ile çalıştırılabilir.
+  (İmzasız eski paket `Codesign Error: code has no resources but signature indicates they must be present`
+  hatası nedeniyle hiç açılmıyordu.)
+
+### 📄 Notlar (Notes)
+
+- Notarization (Apple onayı) için ücretli Apple Developer ID sertifikası gerekir; bu sürümde yoktur.
+
 ## [1.0.0] - 2026-09-22 (İlk kararlı sürüm — gazlı söndürme ön hesap aracı)
 
 ### 🎉 Eklenen Özellikler (Added)

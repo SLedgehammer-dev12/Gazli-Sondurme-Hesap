@@ -27,7 +27,10 @@ mac:
         - arm64
   category: public.app-category.utilities
   icon: build/icon.icns
-  identity: null
+  # Ad-hoc imza ("-"): paket bütünlüğü imzalanır. İmzasız paketlerde macOS
+  # karantinadaki uygulamayı "hasar görmüş" diyerek hiç açmaz; ad-hoc imzayla
+  # "doğrulanamayan geliştirici" uyarısına döner ve Sistem Ayarları'ndan açılabilir.
+  identity: '-'
   extendInfo:
     CFBundleDisplayName: Gazlı Söndürme Hesap Aracı
 dmg:

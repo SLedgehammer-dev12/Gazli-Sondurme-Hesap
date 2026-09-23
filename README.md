@@ -24,11 +24,11 @@ Son sürüm: [Releases](https://github.com/SLedgehammer-dev12/Gazli-Sondurme-Hes
 | Windows 10/11 (x64)                  | `Gazli-Sondurme-Hesap.vX.Y.Z.exe`       | Kurulum gerekmez (portable); çift tıkla çalışır              |
 | macOS (Apple Silicon, M1 ve sonrası) | `Gazli-Sondurme-Hesap.vX.Y.Z-arm64.dmg` | DMG'yi açıp uygulamayı **Applications** klasörüne sürükleyin |
 
-Uygulamalar **imzasız** dağıtılır (kod imzalama sertifikası yok). İlk açılışta sistem uyarı verirse:
+Uygulamalar **ad-hoc imzalı** dağıtılır (ücretli kod imzalama sertifikası yok). İlk açılışta sistem uyarı verirse:
 
-- **macOS:** "uygulama hasarlı/açılamıyor" derse Terminal'de bir kez:
+- **macOS:** "Apple doğrulayamadı" uyarısı çıkarsa
+  **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**; alternatif olarak Terminal'de bir kez:
   `xattr -dr com.apple.quarantine /Applications/Gazli-Sondurme-Hesap.app`
-  (veya Finder'da sağ tık → **Aç**).
 - **Windows:** SmartScreen "Bilinmeyen yayıncı" uyarısında **Ek bilgi → Yine de çalıştır**.
 
 ## Çalıştırma (kaynak koddan)
@@ -132,4 +132,4 @@ referans dosyalar yalnızca yerel çalışma ortamında tutulur.
 - Door-fan test verisiyle gerçek hold-time hesabı, EN ISO 21805 vent hesabı
 - Nozul kapsama/yükseklik doğrulaması (`nozzles.json` gerçek üretici verisiyle)
 - Excel/JSON dışa aktarım, proje arşivi ve kullanıcı rolleri
-- İmzalı build + otomatik güncelleme (electron-updater) — kod imzalama sertifikası gerektirir
+- Developer ID imzası + notarization ve otomatik güncelleme (electron-updater) — Apple Developer Program üyeliği gerektirir
