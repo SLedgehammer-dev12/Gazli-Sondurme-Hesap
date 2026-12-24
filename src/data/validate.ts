@@ -7,6 +7,7 @@ import type { GasDef, HazardDef, NozzleDef, StandardId } from '../lib/calc/types
 import gasesJson from './gases.json';
 import hazardsJson from './hazards.json';
 import cylindersJson from './cylinders.json';
+import co2MaterialsJson from './co2Materials.json';
 import nozzlesJson from './nozzles.json';
 
 function fail(where: string, msg: string): never {
@@ -41,6 +42,11 @@ export function validateGas(raw: unknown, i: number): GasDef {
       if (!num(c) || c <= 0 || c >= 100) fail(`${where}.designC.${std}.${h}`, `geçersiz konsantrasyon ${String(c)}`);
     }
   }
+  const mec = g['mec'];
+  if (typeof mec !== 'object' || mec === null) fail(`${where}.mec`, 'nesne değil');
+  for (const [h, c] of Object.entries(mec as Record<string, unknown>)) {
+    if (!num(c) || c <= 0 || c >= 100) fail(`${where}.mec.${h}`, `geçersiz konsantrasyon ${String(c)}`);
+  }
   if (g['category'] === 'halocarbon') {
     const hc = g['halocarbon'] as Record<string, unknown> | undefined;
     if (!hc || !num(hc['k1']) || !num(hc['k2']) || !num(hc['noael']) || !num(hc['loael'])) {
@@ -66,6 +72,13 @@ export function validateHazard(raw: unknown, i: number): HazardDef {
 
 export const gasList: GasDef[] = (gasesJson as unknown[]).map(validateGas);
 export const hazardList: HazardDef[] = (hazardsJson as unknown[]).map(validateHazard);
+
+export const co2MaterialList: { id: string; label: string; designC: number }[] = co2MaterialsJson.materials;
+for (const m of co2MaterialList) {
+  if (!str(m.id) || !num(m.designC) || m.designC < 34 || m.designC >= 100) {
+    fail(`co2Materials.${m.id}`, 'tasarım konsantrasyonu %34–100 aralığında olmalı');
+  }
+}
 
 export const cylinderData = cylindersJson as {
   halocarbon: { id: string; label: string; volumeL?: number; capacityM3?: number; capacityKg?: number }[];

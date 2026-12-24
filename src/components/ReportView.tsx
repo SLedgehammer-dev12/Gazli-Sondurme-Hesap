@@ -7,6 +7,7 @@ import {
   type CylinderOption,
   type GasDef,
 } from '../lib/calc';
+import { co2MaterialList } from '../data/validate';
 import { APP_VERSION } from '../lib/version';
 
 export interface ReportViewProps {
@@ -42,17 +43,33 @@ export default function ReportView(props: ReportViewProps) {
       .filter(Boolean)
       .join(', ') || '—';
 
+  const concentrationSource =
+    input.customC !== undefined
+      ? 'Elle girildi'
+      : result.designVerified
+        ? 'Standart değeri'
+        : 'DOĞRULANMADI – üretici veya listeleme verisi gerekir';
+  const material = co2MaterialList.find((m) => m.id === input.co2Material);
+
   const rows: [string, string][] = [
     ['Standart', `${standardLabel} (${gasRefLabel})`],
-    ['Söndürme gazı', `${gas.name}${gas.designVerified ? '' : ' — DOĞRULANMADI'}`],
+    ['Söndürme gazı', gas.name],
+    ['Konsantrasyon kaynağı', concentrationSource],
     ['Tehlike sınıfı', hazardLabel(input.standard, input.hazard)],
     ['Mahal (L×W×H)', `${input.L} × ${input.W} × ${input.H} m`],
     ['Boşluklar', voidText],
     ['Geçirimsiz hacim', `${input.deductM3} m³`],
-    ['Rakım / Sıcaklık', `${input.altitudeM} m / ${input.tempC} °C`],
+    ['Rakım', `${input.altitudeM} m`],
+    ['En düşük / en yüksek sıcaklık', `${input.tempC} / ${input.maxTempC ?? input.tempC} °C`],
     ['İnsanlı mahal', input.occupied ? 'Evet' : 'Hayır'],
     ['Sızdırmazlık / Hold-time', `${input.sealing ?? 'orta'} / ${input.holdTimeMin ?? 10} dk`],
   ];
+  if (input.standard === 'NFPA2001' && input.hazard === 'A-yuzey') {
+    rows.push(['Çalıştırma', input.actuation === 'manual' ? 'Yalnız elle' : 'Otomatik algılama']);
+  }
+  if (input.standard === 'NFPA12' && input.hazard === 'Surface') {
+    rows.push(['Yanıcı malzeme', material?.label ?? 'Belirtilmedi (asgari %34)']);
+  }
   if ((input.openingAreaM2 ?? 0) > 0) {
     rows.push(['Kapatılamayan açıklık', `${input.openingAreaM2} m² (taban kotu ${input.openingHeightM ?? 0} m)`]);
   }
@@ -128,6 +145,23 @@ export default function ReportView(props: ReportViewProps) {
                 {gas.category === 'inert' ? `${result.agentM3} m³ (≈ ${result.agentKg} kg)` : `${result.agentKg} kg`}
               </td>
             </tr>
+            {result.achieved && (
+              <>
+                <tr>
+                  <th>Kurulu gaz</th>
+                  <td>
+                    {result.achieved.installed} {gas.category === 'inert' ? 'm³' : 'kg'}
+                  </td>
+                </tr>
+                <tr>
+                  <th>Ulaşılan konsantrasyon</th>
+                  <td>
+                    {input.tempC} °C: %{result.achieved.atMinTemp} · {result.achieved.maxTempC} °C: %
+                    {result.achieved.atMaxTemp}
+                  </td>
+                </tr>
+              </>
+            )}
             {result.o2After !== null && (
               <tr>
                 <th>Deşarj sonrası O₂</th>
@@ -183,10 +217,10 @@ export default function ReportView(props: ReportViewProps) {
 
       <footer className="report-foot">
         <p>
-          <b>Yasal uyarı:</b> Bu rapor ön mühendislik hesabıdır. Konsantrasyon tabloları örnek değerler içerir
-          (doğrulanmadı olarak işaretlenmiştir). Gerçek projelendirmede satın alınmış güncel NFPA/EN/ISO standartları,
-          üretici onaylı akış (flow calculation) yazılımı, sızdırmazlık (door-fan) testi, EN ISO 21805 tahliye kapağı
-          hesabı ve yetkili mühendis onayı zorunludur.
+          <b>Yasal uyarı:</b> Bu rapor ön mühendislik hesabıdır. Konsantrasyonun kaynağı girdiler tablosunda belirtilir.
+          Gerçek projelendirmede satın alınmış güncel NFPA/EN/ISO standartları, üretici onaylı akış (flow calculation)
+          yazılımı, sızdırmazlık (door-fan) testi, EN ISO 21805 tahliye kapağı hesabı ve yetkili mühendis onayı
+          zorunludur.
         </p>
       </footer>
     </div>

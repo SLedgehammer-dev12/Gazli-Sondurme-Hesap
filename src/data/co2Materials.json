@@ -1,0 +1,200 @@
+{
+  "_source": "NFPA 12:2022 Tablo 5.3.2.2 – asgari tasarım CO₂ konsantrasyonu (%)",
+  "materials": [
+    {
+      "id": "asetilen",
+      "label": "Asetilen",
+      "designC": 66
+    },
+    {
+      "id": "aseton",
+      "label": "Aseton",
+      "designC": 34
+    },
+    {
+      "id": "havacilik-benzini",
+      "label": "Havacılık benzini 115/145",
+      "designC": 36
+    },
+    {
+      "id": "benzen",
+      "label": "Benzen",
+      "designC": 37
+    },
+    {
+      "id": "butadien",
+      "label": "Bütadien",
+      "designC": 41
+    },
+    {
+      "id": "butan",
+      "label": "Bütan",
+      "designC": 34
+    },
+    {
+      "id": "buten-1",
+      "label": "Bütan-I (Butane-I)",
+      "designC": 37
+    },
+    {
+      "id": "karbon-disulfur",
+      "label": "Karbon disülfür",
+      "designC": 72
+    },
+    {
+      "id": "karbon-monoksit",
+      "label": "Karbon monoksit",
+      "designC": 64
+    },
+    {
+      "id": "dogal-gaz",
+      "label": "Kömür gazı veya doğal gaz",
+      "designC": 37
+    },
+    {
+      "id": "siklopropan",
+      "label": "Siklopropan",
+      "designC": 37
+    },
+    {
+      "id": "dietil-eter",
+      "label": "Dietil eter",
+      "designC": 40
+    },
+    {
+      "id": "dimetil-eter",
+      "label": "Dimetil eter",
+      "designC": 40
+    },
+    {
+      "id": "dowtherm",
+      "label": "Dowtherm",
+      "designC": 46
+    },
+    {
+      "id": "etan",
+      "label": "Etan",
+      "designC": 40
+    },
+    {
+      "id": "etanol",
+      "label": "Etil alkol (etanol)",
+      "designC": 43
+    },
+    {
+      "id": "etil-eter",
+      "label": "Etil eter",
+      "designC": 46
+    },
+    {
+      "id": "etilen",
+      "label": "Etilen",
+      "designC": 49
+    },
+    {
+      "id": "etilen-diklorur",
+      "label": "Etilen diklorür",
+      "designC": 34
+    },
+    {
+      "id": "etilen-oksit",
+      "label": "Etilen oksit",
+      "designC": 53
+    },
+    {
+      "id": "benzin",
+      "label": "Benzin",
+      "designC": 34
+    },
+    {
+      "id": "parafin",
+      "label": "Yüksek parafin hidrokarbonlar (n≥5)",
+      "designC": 34
+    },
+    {
+      "id": "hidrojen",
+      "label": "Hidrojen",
+      "designC": 75
+    },
+    {
+      "id": "hidrojen-sulfur",
+      "label": "Hidrojen sülfür",
+      "designC": 36
+    },
+    {
+      "id": "izobutan",
+      "label": "İzobütan",
+      "designC": 36
+    },
+    {
+      "id": "izobutilen",
+      "label": "İzobütilen",
+      "designC": 34
+    },
+    {
+      "id": "izobutil-format",
+      "label": "İzobütil format",
+      "designC": 34
+    },
+    {
+      "id": "jp-4",
+      "label": "JP-4",
+      "designC": 36
+    },
+    {
+      "id": "kerosen",
+      "label": "Kerosen",
+      "designC": 34
+    },
+    {
+      "id": "metan",
+      "label": "Metan",
+      "designC": 34
+    },
+    {
+      "id": "metil-asetat",
+      "label": "Metil asetat",
+      "designC": 35
+    },
+    {
+      "id": "metanol",
+      "label": "Metil alkol (metanol)",
+      "designC": 40
+    },
+    {
+      "id": "metil-buten-1",
+      "label": "Metil büten-I",
+      "designC": 36
+    },
+    {
+      "id": "mek",
+      "label": "Metil etil keton",
+      "designC": 40
+    },
+    {
+      "id": "metil-format",
+      "label": "Metil format",
+      "designC": 39
+    },
+    {
+      "id": "pentan",
+      "label": "Pentan",
+      "designC": 35
+    },
+    {
+      "id": "propan",
+      "label": "Propan",
+      "designC": 36
+    },
+    {
+      "id": "propilen",
+      "label": "Propilen",
+      "designC": 36
+    },
+    {
+      "id": "yag",
+      "label": "Su verme ve yağlama yağları",
+      "designC": 34
+    }
+  ]
+}

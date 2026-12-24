@@ -1,6 +1,6 @@
 import { cylinderData as raw } from '../../data/validate';
 import { round2 } from './corrections';
-import type { GasDef } from './types';
+import type { CalcInput, GasDef } from './types';
 
 export interface CylinderOption {
   id: string;
@@ -42,4 +42,11 @@ export function cylinderOptions(gas: GasDef): CylinderOption[] {
     capacity: c.capacityM3 ?? 0,
     unit: 'm³' as const,
   }));
+}
+
+/** Girdideki tüp tipi ve gerçek dolumu. Tüp başka kategoriye aitse kategorinin ilk tipi kullanılır. */
+export function selectedCylinder(input: CalcInput, gas: GasDef): { option: CylinderOption; fill: number } {
+  const options = cylinderOptions(gas);
+  const option = options.find((c) => c.id === input.cylinderId) ?? options[0];
+  return { option, fill: gas.category === 'halocarbon' ? (input.fillKg ?? option.capacity) : option.capacity };
 }

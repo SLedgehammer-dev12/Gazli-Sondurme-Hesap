@@ -1,3 +1,4 @@
+import { isCo2Deep } from './engineering';
 import type { CalcInput, CalcResult, GasDef } from './types';
 
 export interface CalcStep {
@@ -41,47 +42,50 @@ export function buildCalcSteps(input: CalcInput, gas: GasDef, r: CalcResult): Ca
     steps.push({
       no: 4,
       title: 'Gaz miktarı',
-      detail: `W = (Vnet/S) × C/(100−C) × F = (${f(r.vNet)}/${f(r.S, 4)}) × ${r.designC}/${100 - r.designC} × ${f(r.altitudeFactor, 3)} = ${f(r.agentKg ?? 0)} kg`,
+      detail: `W = (Vnet/S) × C/(100−C) × F = (${f(r.vNet)}/${f(r.S, 4)}) × ${r.designC}/${f(100 - r.designC)} × ${f(r.altitudeFactor, 3)} = ${f(r.agentKg ?? 0)} kg`,
     });
   } else if (gas.category === 'co2') {
-    steps.push({
-      no: 3,
-      title: 'Flooding factor (NFPA 12 Tablo 5.3.3(b))',
-      detail: `Vnet = ${f(r.vNet)} m³ → q = ${f(r.floodingFactorKgM3 ?? 0, 3)} kg/m³`,
-    });
-    if (r.materialConversionFactor !== undefined && r.materialConversionFactor !== 1) {
-      steps.push({
-        no: 4,
-        title: 'Malzeme dönüşüm faktörü (NFPA 12 §5.3.4)',
-        detail: `f = ${f(r.materialConversionFactor, 3)} (C = %${r.designC} > %34)`,
-      });
-    }
-    steps.push({
-      no: steps.length + 1,
-      title: 'CO₂ temel miktarı',
-      detail: `W_temel = max(Vnet × q × f, min ${f(r.minQuantityKg ?? 0, 1)} kg) = ${f(r.baseAgentKg ?? r.agentKg ?? 0)} kg`,
-    });
+    const deep = isCo2Deep(input.hazard);
+    const add = (title: string, detail: string) => steps.push({ no: steps.length + 1, title, detail });
+    const volumes = r.co2Volumes ?? [];
+    add(
+      deep ? 'Tablo miktarı (NFPA 12 Tablo 5.4.2.1)' : 'Flooding factor (NFPA 12 Tablo 5.3.3(b))',
+      volumes
+        .map(
+          (v) => `${v.label}: max(${f(v.volumeM3)} m³ × ${f(v.q, 3)} kg/m³, min ${f(v.minKg, 1)} kg) = ${f(v.kg)} kg`,
+        )
+        .join(' · '),
+    );
+    const conversion = r.materialConversionFactor ?? 1;
+    const tableKg = volumes.reduce((sum, v) => sum + v.kg, 0);
+    add(
+      deep ? 'CO₂ temel miktarı' : 'CO₂ temel miktarı (NFPA 12 §5.3.4)',
+      `W_temel = ${f(tableKg)} × ${f(conversion, 3)} (C = %${r.designC}) = ${f(r.baseAgentKg ?? 0)} kg`,
+    );
     if ((r.openingCompKg ?? 0) > 0) {
-      steps.push({
-        no: steps.length + 1,
-        title: 'Açıklık telafisi (NFPA 12 §5.3.5.1 / A.5.5.2)',
-        detail: `R = 60·C·ρ·A·√(2g(ρ1−ρ2)h/ρ1) · 1 dk = ${f(r.openingCompKg ?? 0)} kg`,
-      });
+      add(
+        `Açıklık telafisi (NFPA 12 ${deep ? '§5.4.4.1' : '§5.3.5.1'} / A.5.5.2)`,
+        `R = 60·C·ρ·A·√(2g(ρ1−ρ2)h/ρ1) = ${f(r.openingLossKgPerMin ?? 0)} kg/dk × ${r.holdTimeUsedMin ?? 1} dk = ${f(r.openingCompKg ?? 0)} kg`,
+      );
     }
     if ((r.ventCompKg ?? 0) > 0) {
-      steps.push({
-        no: steps.length + 1,
-        title: 'Havalandırma telafisi (NFPA 12 §5.3.5.2)',
-        detail: `W_vent = (Q × t_deşarj) / v_f × f_malzeme = ${f(r.ventCompKg ?? 0)} kg`,
-      });
+      add(
+        'Havalandırma telafisi (NFPA 12 §5.3.5.2)',
+        `W_vent = Q × t_deşarj ÷ hacim faktörü × dönüşüm = ${f(r.ventCompKg ?? 0)} kg`,
+      );
     }
-    steps.push({
-      no: steps.length + 1,
-      title: 'Toplam CO₂ miktarı',
-      detail: `W = ${f(r.baseAgentKg ?? 0)}${
-        (r.compensationKg ?? 0) > 0 ? ` + ${f(r.compensationKg ?? 0)} kg telafi` : ''
-      } = ${f(r.agentKg ?? 0)} kg`,
-    });
+    add(
+      'Toplam CO₂ miktarı',
+      `W = (${f(r.baseAgentKg ?? 0)}${
+        (r.compensationKg ?? 0) > 0 ? ` + ${f(r.compensationKg ?? 0)} telafi` : ''
+      }) × ${f(r.temperatureFactor ?? 1, 3)} (sıcaklık, §5.3.5.4) = ${f(r.agentKg ?? 0)} kg`,
+    );
+    if (r.firstTwoMinKg !== undefined) {
+      add(
+        'Deşarj hızı koşulu (NFPA 12 §5.5.2.3)',
+        `İlk 2 dakikada %30 konsantrasyon için en az ≈ ${f(r.firstTwoMinKg)} kg; tasarım C'ye en geç 7 dakikada ulaşılmalı`,
+      );
+    }
   } else {
     const k1 = gas.inertVolume?.k1;
     const k2 = gas.inertVolume?.k2;
@@ -93,15 +97,28 @@ export function buildCalcSteps(input: CalcInput, gas: GasDef, r: CalcResult): Ca
     steps.push({
       no: 4,
       title: 'İnert gaz kütlesi',
-      detail: `m = (Vnet/S) × ln(100/(100−C)) × F = (${f(r.vNet)}/${f(r.S ?? 0, 4)}) × ln(100/${100 - r.designC}) × ${f(r.altitudeFactor, 3)} = ${f(r.agentKg ?? 0)} kg`,
+      detail: `m = (Vnet/S) × ln(100/(100−C)) × F = (${f(r.vNet)}/${f(r.S ?? 0, 4)}) × ln(100/${f(100 - r.designC)}) × ${f(r.altitudeFactor, 3)} = ${f(r.agentKg ?? 0)} kg`,
+    });
+  }
+
+  if (r.achieved) {
+    const a = r.achieved;
+    const unit = gas.category === 'inert' ? 'm³' : 'kg';
+    const source =
+      a.cylinders === null ? `${f(a.installed)} ${unit}` : `${a.cylinders} tüp, toplam ${f(a.installed)} ${unit}`;
+    steps.push({
+      no: steps.length + 1,
+      title: 'Kurulu gazla ulaşılan konsantrasyon',
+      detail: `${source}: ${input.tempC} °C'de %${f(a.atMinTemp)}, ${a.maxTempC} °C'de %${f(a.atMaxTemp)}`,
     });
   }
 
   if (r.o2After !== null) {
+    const c = r.achieved?.atMaxTemp ?? r.designC;
     steps.push({
       no: steps.length + 1,
       title: 'Deşarj sonrası oksijen (O₂)',
-      detail: `O₂ = 20.9 × (100−C)/100 = 20.9 × ${100 - r.designC}/100 = %${f(r.o2After)}`,
+      detail: `O₂ = 20.9 × (100−C)/100 = 20.9 × ${f(100 - c)}/100 = %${f(r.o2After)}`,
     });
   }
 

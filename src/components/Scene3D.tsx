@@ -1,30 +1,45 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useState } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import * as THREE from 'three';
 import { nozzleData } from '../data/validate';
-import type { NozzleDef } from '../lib/calc';
+import type { GasCategory, NozzleDef } from '../lib/calc';
 import {
   buildPipePlan,
-  cylinderBankLayout,
+  doorLayout,
   nozzleLayout,
   nozzleLevels,
   nozzleTiers,
-  openingsLayout,
-  ROOF_OVERHANG,
-  ROOF_PITCH_DEG,
-  roofGeometry,
   sectionPlane,
-  slabsForLayers,
   type SectionAxis,
   type V3,
 } from '../lib/scene/geometry';
+import {
+  bankLayout,
+  cameraPose,
+  cylinderShape,
+  panelRoomLayout,
+  personnelLayout,
+  roofLayout,
+  storeRoomLayout,
+  type SceneDims,
+  type SceneView,
+} from '../lib/scene/layout';
+import Bank from './scene/Bank';
+import Building from './scene/Building';
+import GasCloud from './scene/GasCloud';
+import { createKit, Instances, Pipes, useDisposable, type Placement } from './scene/Instances';
+import PanelRoomEquipment from './scene/PanelRoom';
+import People, { EVACUATION_S } from './scene/People';
+import StoreRoomShell from './scene/StoreRoom';
+import { concreteTexture } from './scene/textures';
 
-const NOZZLE_MODELS = nozzleData;
-const DEFAULT_NOZZLE: NozzleDef =
-  NOZZLE_MODELS.models.find((m) => m.id === NOZZLE_MODELS.defaultModel) ?? NOZZLE_MODELS.models[0];
-
-const COLORS: Record<string, string> = { ok: '#22c55e', uyari: '#f59e0b', risk: '#ef4444' };
+const NOZZLE: NozzleDef = nozzleData.models.find((m) => m.id === nozzleData.defaultModel) ?? nozzleData.models[0];
+const BACKGROUND = '#56626f';
+/** İnert gazlar görünür buhar oluşturmaz; bulut bu yüzden daha seyrek çizilir. */
+const CLOUD_OPACITY: Record<GasCategory, number> = { halocarbon: 0.24, co2: 0.32, inert: 0.1 };
+const LEVEL_TEXT: Record<string, string> = { ok: 'UYGUN', uyari: 'UYARI', risk: 'RİSK' };
 
 /**
  * WebGL yoksa (headless/eski tarayıcı) false döner.
@@ -56,354 +71,7 @@ export function resetWebGLSupportCache(): void {
   webglSupportCache = null;
 }
 
-function Clipper({ plane }: { plane: THREE.Plane | null }) {
-  const scene = useThree((s) => s.scene);
-  // her commit sonrası çalışır (depsiz) – sonradan eklenen mesh'leri de yakalar
-  useEffect(() => {
-    scene.traverse((o) => {
-      if (o.name === '__grid' || o.name === '__ground') return;
-      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
-      if (!m) return;
-      (Array.isArray(m) ? m : [m]).forEach((mm) => {
-        mm.clippingPlanes = plane ? [plane] : null;
-      });
-    });
-  });
-  return null;
-}
-
-function Controls() {
-  const camera = useThree((s) => s.camera);
-  const gl = useThree((s) => s.gl);
-  useEffect(() => {
-    const ctl = new OrbitControls(camera, gl.domElement);
-    return () => ctl.dispose();
-  }, [camera, gl]);
-  return null;
-}
-
-/** Kalınlıklı duvarlar: iç ölçülere dıştan eklenir (yalnızca görsel). */
-function ThickWalls({
-  l,
-  h,
-  w,
-  yCenter,
-  t,
-  coated,
-}: {
-  l: number;
-  h: number;
-  w: number;
-  yCenter: number;
-  t: number;
-  coated: boolean;
-}) {
-  const tt = Math.max(0, t);
-  const outer = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(l + 2 * tt, h, w + 2 * tt)), [l, h, w, tt]);
-  useEffect(() => () => outer.dispose(), [outer]);
-  if (tt <= 0) return <Shell l={l} h={h} w={w} y={yCenter} />;
-  const mat = coated
-    ? { color: '#d9d2c5', transparent: false, opacity: 1, roughness: 0.95 }
-    : { color: '#0f172a', transparent: true, opacity: 0.25, roughness: 0.9 };
-  return (
-    <group position={[0, yCenter, 0]}>
-      {[-1, 1].map((s) => (
-        <mesh key={`fb${s}`} position={[0, 0, (s * (w + tt)) / 2]} castShadow>
-          <boxGeometry args={[l + 2 * tt, h, tt]} />
-          <meshStandardMaterial
-            color={mat.color}
-            transparent={mat.transparent}
-            opacity={mat.opacity}
-            roughness={mat.roughness}
-          />
-        </mesh>
-      ))}
-      {[-1, 1].map((s) => (
-        <mesh key={`lr${s}`} position={[(s * (l + tt)) / 2, 0, 0]} castShadow>
-          <boxGeometry args={[tt, h, w]} />
-          <meshStandardMaterial
-            color={mat.color}
-            transparent={mat.transparent}
-            opacity={mat.opacity}
-            roughness={mat.roughness}
-          />
-        </mesh>
-      ))}
-      <lineSegments geometry={outer}>
-        <lineBasicMaterial color="#64748b" />
-      </lineSegments>
-    </group>
-  );
-}
-
-/** Döşeme plağı (yalnızca görsel). */
-function FloorSlab({ l, w, yTop, th, coated }: { l: number; w: number; yTop: number; th: number; coated: boolean }) {
-  const t = Math.max(0, th);
-  return (
-    <mesh position={[0, yTop - t / 2, 0]} receiveShadow castShadow>
-      <boxGeometry args={[l + 2 * t, t, w + 2 * t]} />
-      <meshStandardMaterial color={coated ? '#8a8f98' : '#1c2942'} roughness={0.9} />
-    </mesh>
-  );
-}
-
-function Shell({ l, h, w, y }: { l: number; h: number; w: number; y: number }) {
-  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(l, h, w)), [l, h, w]);
-  useEffect(() => () => edges.dispose(), [edges]);
-  return (
-    <group position={[0, y, 0]}>
-      <mesh>
-        <boxGeometry args={[l, h, w]} />
-        <meshStandardMaterial color="#0f172a" transparent opacity={0.25} roughness={0.9} />
-      </mesh>
-      <lineSegments geometry={edges}>
-        <lineBasicMaterial color="#64748b" />
-      </lineSegments>
-    </group>
-  );
-}
-
-/** Katman dolgusu: tabandan yukarı doğru animasyonla yükselir. */
-function Fill({
-  L,
-  W,
-  H,
-  yBottom,
-  discharged,
-  color,
-  active,
-}: {
-  L: number;
-  W: number;
-  H: number;
-  yBottom: number;
-  discharged: boolean;
-  color: string;
-  active: boolean;
-}) {
-  const ref = useRef<THREE.Mesh>(null);
-  useFrame((_, dt) => {
-    const m = ref.current;
-    if (!m) return;
-    const target = !active ? 0.04 : discharged ? 1 : 0.02;
-    const s = THREE.MathUtils.lerp(m.scale.y, target, Math.min(1, dt * 1.2));
-    m.scale.y = s;
-    m.position.y = yBottom + (H * s) / 2;
-    (m.material as THREE.MeshStandardMaterial).opacity = !active ? 0.05 : discharged ? 0.55 : 0.08;
-  });
-  return (
-    <mesh ref={ref} scale={[1, 0.02, 1]}>
-      <boxGeometry args={[L, H, W]} />
-      <meshStandardMaterial color={active ? color : '#475569'} transparent opacity={0.1} depthWrite={false} />
-    </mesh>
-  );
-}
-
-function Nozzle({
-  position,
-  showCone,
-  active = true,
-}: {
-  position: [number, number, number];
-  showCone?: boolean;
-  active?: boolean;
-}) {
-  return (
-    <group position={position}>
-      <mesh>
-        <cylinderGeometry args={[0.03, 0.09, 0.18, 16]} />
-        <meshStandardMaterial color={active ? '#94a3b8' : '#64748b'} />
-      </mesh>
-      {showCone && (
-        <mesh position={[0, -0.45, 0]}>
-          <coneGeometry args={[0.9, 0.9, 24, 1, true]} />
-          <meshBasicMaterial color="#38bdf8" transparent opacity={0.12} side={THREE.DoubleSide} depthWrite={false} />
-        </mesh>
-      )}
-    </group>
-  );
-}
-
-function Door({
-  x,
-  yBottom,
-  zFront,
-  w,
-  h,
-  wallT,
-}: {
-  x: number;
-  yBottom: number;
-  zFront: number;
-  w: number;
-  h: number;
-  wallT: number;
-}) {
-  const tt = Math.max(0, wallT);
-  return (
-    <group position={[x, 0, zFront]}>
-      {/* kasa – duvar kalınlığına gömülü */}
-      <mesh position={[0, yBottom + h / 2, tt / 2]} castShadow>
-        <boxGeometry args={[w + 0.14, h + 0.07, tt + 0.08]} />
-        <meshStandardMaterial color="#334155" />
-      </mesh>
-      {/* kanat */}
-      <mesh position={[0, yBottom + h / 2, tt + 0.025]}>
-        <boxGeometry args={[w, h, 0.05]} />
-        <meshStandardMaterial color="#b45309" roughness={0.8} />
-      </mesh>
-      {/* kol */}
-      <mesh position={[w / 2 - 0.12, yBottom + h * 0.5, tt + 0.1]}>
-        <sphereGeometry args={[0.035, 12, 12]} />
-        <meshStandardMaterial color="#e2e8f0" metalness={0.6} roughness={0.3} />
-      </mesh>
-    </group>
-  );
-}
-
-function Window({
-  z,
-  yBottom,
-  xWall,
-  w,
-  h,
-  wallT,
-}: {
-  z: number;
-  yBottom: number;
-  xWall: number;
-  w: number;
-  h: number;
-  wallT: number;
-}) {
-  const tt = Math.max(0, wallT);
-  return (
-    <group position={[xWall, 0, z]} rotation={[0, Math.PI / 2, 0]}>
-      {/* çerçeve – duvar kalınlığına gömülü */}
-      <mesh position={[0, yBottom + h / 2, tt / 2]}>
-        <boxGeometry args={[w + 0.12, h + 0.12, tt + 0.08]} />
-        <meshStandardMaterial color="#e2e8f0" />
-      </mesh>
-      {/* cam */}
-      <mesh position={[0, yBottom + h / 2, tt + 0.02]}>
-        <boxGeometry args={[w, h, 0.04]} />
-        <meshStandardMaterial color="#7dd3fc" transparent opacity={0.45} roughness={0.1} metalness={0.1} />
-      </mesh>
-      {/* orta kayıt */}
-      <mesh position={[0, yBottom + h / 2, tt + 0.045]}>
-        <boxGeometry args={[0.05, h, 0.02]} />
-        <meshStandardMaterial color="#e2e8f0" />
-      </mesh>
-    </group>
-  );
-}
-
-/** Beşik çatı sabitleri. */
-/** Beşik (mahyalı) çatı: iki eğimli yüzey + mahya hattı + alın üçgenleri. */
-function Roof({ l, w, yTop, coated }: { l: number; w: number; yTop: number; coated: boolean }) {
-  const p = (ROOF_PITCH_DEG * Math.PI) / 180;
-  const g = roofGeometry(l, w);
-  const runHalf = w / 2 + ROOF_OVERHANG;
-  const yC = g.rise - Math.tan(p) * (runHalf / 2);
-  const tile = coated ? '#9a3412' : '#1e293b';
-  const gableShape = useMemo(() => {
-    const s = new THREE.Shape();
-    s.moveTo(-w / 2, 0);
-    s.lineTo(w / 2, 0);
-    s.lineTo(0, g.rise);
-    s.closePath();
-    return new THREE.ShapeGeometry(s);
-  }, [w, g.rise]);
-  useEffect(() => () => gableShape.dispose(), [gableShape]);
-  return (
-    <group position={[0, yTop, 0]}>
-      {/* eğimli yüzeyler */}
-      {[-1, 1].map((s) => (
-        <mesh key={s} position={[0, yC, (s * runHalf) / 2]} rotation={[s * p, 0, 0]} castShadow>
-          <boxGeometry args={[g.panelLen, 0.12, g.slopeLen]} />
-          <meshStandardMaterial color={tile} roughness={0.9} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-      {/* mahya hattı */}
-      <mesh position={[0, g.rise + 0.03, 0]} castShadow>
-        <boxGeometry args={[g.panelLen, 0.12, 0.34]} />
-        <meshStandardMaterial color={coated ? '#7c2d12' : '#0f172a'} roughness={0.9} />
-      </mesh>
-      {/* alın üçgenleri */}
-      {[-1, 1].map((s) => (
-        <mesh key={`g${s}`} geometry={gableShape} position={[(s * l) / 2, 0, 0]} rotation={[0, (s * Math.PI) / 2, 0]}>
-          <meshStandardMaterial
-            color={coated ? '#d9d2c5' : '#0f172a'}
-            transparent={!coated}
-            opacity={coated ? 1 : 0.25}
-            roughness={0.95}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/** İki nokta arası boru (silindir, quaternion ile yönlendirilir). */
-function Pipe({ a, b, r = 0.045, color = '#38bdf8' }: { a: V3; b: V3; r?: number; color?: string }) {
-  const { mid, quat, len } = useMemo(() => {
-    const va = new THREE.Vector3(...a);
-    const vb = new THREE.Vector3(...b);
-    const dir = vb.clone().sub(va);
-    const len = dir.length();
-    const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-    const mid = va.add(vb).multiplyScalar(0.5);
-    return { mid, quat, len };
-  }, [a, b]);
-  if (len < 1e-6) return null;
-  return (
-    <mesh position={mid} quaternion={quat}>
-      <cylinderGeometry args={[r, r, len, 12]} />
-      <meshStandardMaterial color={color} roughness={0.4} metalness={0.3} />
-    </mesh>
-  );
-}
-
-function GasCylinder({ position }: { position: V3 }) {
-  return (
-    <group position={position}>
-      <mesh position={[0, 0.03, 0]}>
-        <cylinderGeometry args={[0.3, 0.32, 0.06, 20]} />
-        <meshStandardMaterial color="#7f1d1d" />
-      </mesh>
-      <mesh position={[0, 0.86, 0]}>
-        <cylinderGeometry args={[0.28, 0.28, 1.6, 20]} />
-        <meshStandardMaterial color="#dc2626" roughness={0.5} metalness={0.2} />
-      </mesh>
-      <mesh position={[0, 1.66, 0]}>
-        <sphereGeometry args={[0.28, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
-        <meshStandardMaterial color="#dc2626" roughness={0.5} metalness={0.2} />
-      </mesh>
-      <mesh position={[0, 1.78, 0]}>
-        <cylinderGeometry args={[0.07, 0.07, 0.24, 12]} />
-        <meshStandardMaterial color="#94a3b8" metalness={0.7} roughness={0.3} />
-      </mesh>
-    </group>
-  );
-}
-
-export default function Scene3D({
-  L,
-  W,
-  H,
-  floorH,
-  ceilH,
-  floorOn,
-  ceilOn,
-  cylCount,
-  wallT,
-  coated,
-  sectionAxis,
-  sectionT,
-  discharged,
-  level,
-}: {
+export interface Scene3DProps {
   L: number;
   W: number;
   H: number;
@@ -411,73 +79,289 @@ export default function Scene3D({
   ceilH: number;
   floorOn: boolean;
   ceilOn: boolean;
+  cylId: string;
   cylCount: number;
+  category: GasCategory;
   wallT: number;
-  coated: boolean;
+  ventAreaM2: number;
+  /** Duvar ve tavan hep çizilsin (dış görünüm) */
+  closed: boolean;
+  /** Pano, kablo tavası ve paspaslar */
+  equipment: boolean;
+  roof: boolean;
+  /** Personel çizilsin mi; mahal içindekiler yalnız `occupied` iken */
+  people: boolean;
+  occupied: boolean;
+  view: SceneView;
+  /** Aynı görünüm yeniden istendiğinde kamerayı sıfırlamak için artar */
+  viewNonce: number;
   sectionAxis: SectionAxis;
   sectionT: number;
   discharged: boolean;
   level: string;
-}) {
-  const webgl = supportsWebGL();
-  const l = Math.max(0.5, L),
-    w = Math.max(0.5, W),
-    h = Math.max(0.5, H);
-  const fh = Math.max(0, floorH),
-    ch = Math.max(0, ceilH);
-  const color = COLORS[level] ?? COLORS['uyari'];
-  // alt boşluk / mahal / üst boşluk katmanları (yüksekliği 0 olan çizilmez)
-  const placed = useMemo(() => {
-    const layers = [
-      { kind: 'floor', h: fh, on: floorOn },
-      { kind: 'room', h, on: true },
-      { kind: 'ceil', h: ch, on: ceilOn },
-    ].filter((x) => x.h > 0);
-    const total = layers.reduce((a, x) => a + x.h, 0);
-    let cursor = -total / 2;
-    return layers.map((x) => {
-      const yBottom = cursor;
-      const yCenter = cursor + x.h / 2;
-      cursor += x.h;
-      return { ...x, yBottom, yCenter };
+}
+
+function Clipper({ plane }: { plane: THREE.Plane | null }) {
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
+  // her commit sonrası çalışır (depsiz) – sonradan eklenen mesh'leri de yakalar
+  useEffect(() => {
+    scene.traverse((o) => {
+      if (o.name === '__ground') return;
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      (Array.isArray(m) ? m : [m]).forEach((mm) => {
+        mm.clippingPlanes = plane ? [plane] : null;
+        mm.clipShadows = true;
+        // kesilen parçanın içi de görünsün (yarım boru, tüp)
+        const side = plane ? THREE.DoubleSide : THREE.FrontSide;
+        if (mm instanceof THREE.MeshStandardMaterial && mm.side !== side) {
+          mm.side = side;
+          mm.needsUpdate = true;
+        }
+      });
     });
-  }, [fh, h, ch, floorOn, ceilOn]);
-  const total = useMemo(() => placed.reduce((a, x) => a + x.h, 0), [placed]);
-  const room = placed.find((p) => p.kind === 'room');
-  const wt = Math.max(0, wallT);
+    invalidate();
+  });
+  return null;
+}
+
+/** Kamera: görünüm veya mahal ölçüsü değişince yeniden kadrajlanır, sonra kullanıcıya bırakılır. */
+function CameraRig({ view, nonce, dims }: { view: SceneView; nonce: number; dims: SceneDims }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
+  const [controls, setControls] = useState<OrbitControls | null>(null);
+  useEffect(() => {
+    const c = new OrbitControls(camera, gl.domElement);
+    c.maxPolarAngle = Math.PI * 0.52;
+    c.addEventListener('change', () => invalidate());
+    setControls(c);
+    return () => c.dispose();
+  }, [camera, gl, invalidate]);
+  const { l, w, total, roomBottom, roomH, storeMinX, storeHalfZ, roofH } = dims;
+  useEffect(() => {
+    if (!controls) return;
+    const pose = cameraPose(view, { l, w, total, roomBottom, roomH, storeMinX, storeHalfZ, roofH }, aspect);
+    const size = Math.max(l - storeMinX, w, total);
+    camera.position.set(...pose.position);
+    camera.fov = pose.fov;
+    camera.near = view === 'ic' ? 0.05 : Math.max(0.1, size / 200);
+    camera.far = size * 20 + 100;
+    camera.updateProjectionMatrix();
+    controls.target.set(...pose.target);
+    controls.minDistance = 0.3;
+    controls.maxDistance = size * 5 + 10;
+    controls.update();
+    invalidate();
+  }, [controls, camera, invalidate, aspect, view, nonce, l, w, total, roomBottom, roomH, storeMinX, storeHalfZ, roofH]);
+  return null;
+}
+
+/** Metal ve boya yüzeylerine yansıma veren ortam ışığı (dosya indirmez). */
+function EnvironmentLight() {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const room = new RoomEnvironment();
+    const target = pmrem.fromScene(room, 0.04);
+    scene.environment = target.texture;
+    scene.environmentIntensity = 0.38;
+    return () => {
+      scene.environment = null;
+      target.dispose();
+      room.dispose();
+      pmrem.dispose();
+    };
+  }, [gl, scene]);
+  return null;
+}
+
+function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boolean) => void }) {
+  const l = Math.max(0.5, p.L);
+  const w = Math.max(0.5, p.W);
+  const h = Math.max(0.5, p.H);
+  const fh = Math.max(0, p.floorH);
+  const ch = Math.max(0, p.ceilH);
+  const wt = Math.max(0.05, p.wallT);
   const slabT = Math.max(0.1, wt);
-  const maxDim = Math.max(l + 2 * wt, w + 2 * wt, total);
-  const openings = useMemo(() => openingsLayout(l, h, w), [l, h, w]);
-  // tüp bankı: odanın solunda, zemin kotunda (döşeme plağı yanında)
-  const stackBottom = -total / 2;
-  const groundY = stackBottom - slabT;
-  const bankX = -(l / 2 + 1.8);
-  const bank = useMemo(() => cylinderBankLayout(cylCount), [cylCount]);
-  const bankTopY = groundY + 1.9;
-  const clipPlane = useMemo(() => {
-    if (sectionAxis === 'off') return null;
-    const p = sectionPlane(sectionAxis, sectionT, l, w);
-    return new THREE.Plane(new THREE.Vector3(...p.normal), p.constant);
-  }, [sectionAxis, sectionT, l, w]);
-  // dinamik nozul yerleşimi: mahal alanına göre ızgara + yükseklik kırılımı
-  const nozzleGrid = useMemo(() => nozzleLayout(l, w, DEFAULT_NOZZLE.maxAreaM2, DEFAULT_NOZZLE.maxSpacingM), [l, w]);
-  const layerPlans = useMemo(
-    () =>
-      placed.map((p) => ({
-        on: p.on,
-        ceilingY: p.yBottom + p.h - 0.06,
-        nozzles: nozzleGrid,
-        levels: nozzleLevels(p.yBottom, p.h, nozzleTiers(p.h, DEFAULT_NOZZLE.maxHeightM)),
-      })),
-    [placed, nozzleGrid],
+  const total = fh + h + ch;
+  const y0 = -total / 2;
+  const roomBottom = y0 + fh;
+  const groundY = y0 - slabT;
+  const kit = useDisposable(createKit, []);
+  const ground = useDisposable(() => {
+    const map = concreteTexture();
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(60, 60);
+    return { map, mat: new THREE.MeshStandardMaterial({ map, roughness: 0.95 }) };
+  }, []);
+
+  const panels = useMemo(() => panelRoomLayout(l, w, h), [l, w, h]);
+  const shape = cylinderShape(p.cylId);
+  const riserX = -(l / 2 + wt + 0.16);
+  const bank = useMemo(() => bankLayout(p.cylCount, shape, w, riserX, y0), [p.cylCount, shape, w, riserX, y0]);
+  const store = useMemo(
+    () => storeRoomLayout(bank, { w, wallX: -(l / 2 + wt), floorY: y0, topY: total / 2 }),
+    [bank, w, l, wt, y0, total],
   );
-  // bağlantılı borulama: bank → sürekli yükseltici → katman hatları → nozul inişleri
+  const minX = store ? store.x0 - wt : -(l / 2 + wt);
+
+  const { floorOn, ceilOn } = p;
+  const layers = useMemo(() => {
+    const grid = nozzleLayout(l, w, NOZZLE.maxAreaM2, NOZZLE.maxSpacingM);
+    return [
+      { yBottom: y0, h: fh, on: floorOn },
+      { yBottom: roomBottom, h, on: true },
+      { yBottom: roomBottom + h, h: ch, on: ceilOn },
+    ]
+      .filter((x) => x.h > 0 && x.on)
+      .map((x) => {
+        const levels = nozzleLevels(x.yBottom, x.h, nozzleTiers(x.h, NOZZLE.maxHeightM), 0.24);
+        return {
+          ...x,
+          ceilingY: x.yBottom + x.h - Math.min(0.09, x.h * 0.2),
+          nozzles: grid,
+          levels,
+          points: grid.flatMap(([nx, nz]) => levels.map((y): V3 => [nx, y, nz])),
+        };
+      });
+  }, [l, w, h, fh, ch, y0, roomBottom, floorOn, ceilOn]);
   const pipes = useMemo(
-    () => buildPipePlan({ l, bankX, bankTopY, layers: layerPlans }),
-    [l, bankX, bankTopY, layerPlans],
+    () => buildPipePlan({ riserX, manifoldY: bank.manifoldY, layers }),
+    [riserX, bank.manifoldY, layers],
   );
-  // tüm hook'lar çağrıldıktan SONRA koşullu dönüş (hook sırası korunur)
-  if (!webgl) {
+  const nozzles = useMemo(() => {
+    const pts = layers.flatMap((x) => x.points);
+    return {
+      bodies: pts.map(([x, y, z]): Placement => ({ p: [x, y, z], s: [0.03, 0.08, 0.03] })),
+      heads: pts.map(([x, y, z]): Placement => ({ p: [x, y - 0.05, z], s: [0.045, 0.03, 0.045] })),
+    };
+  }, [layers]);
+
+  const clipPlane = useMemo(() => {
+    if (p.sectionAxis === 'off') return null;
+    const s = sectionPlane(p.sectionAxis, p.sectionT, l, w);
+    return new THREE.Plane(new THREE.Vector3(...s.normal), s.constant);
+  }, [p.sectionAxis, p.sectionT, l, w]);
+
+  const door = useMemo(() => doorLayout(l, h), [l, h]);
+  const people = useMemo(
+    () =>
+      personnelLayout({
+        l,
+        w,
+        h,
+        wallT: wt,
+        occupied: p.occupied,
+        roomBottom,
+        groundY,
+        doorX: door?.x ?? null,
+        rows: p.equipment ? panels.rows : [],
+        store,
+      }),
+    [l, w, h, wt, p.occupied, roomBottom, groundY, door, p.equipment, panels, store],
+  );
+  const inside = p.people && people.some((x) => x.path.length > 1);
+  const { onInside } = p;
+  useEffect(() => onInside(inside), [onInside, inside]);
+  // üstten bakışta çatı yerleşimi örtmesin
+  const roof = p.roof && (p.closed || p.view !== 'ust');
+  const roofH = roof ? slabT + roofLayout(l, w, wt, true).rise : 0;
+  const span = Math.max(l / 2 - minX, w, 2 * (store?.halfZ ?? 0), total);
+  return (
+    <>
+      <color attach="background" args={[BACKGROUND]} />
+      <fog attach="fog" args={[BACKGROUND, span * 3, span * 9 + 40]} />
+      <EnvironmentLight />
+      <hemisphereLight args={['#ffffff', '#5f666e', 0.35]} />
+      <directionalLight
+        key={span}
+        position={[span * 0.35, span * 1.3, span * 0.55]}
+        intensity={2.1}
+        castShadow
+        shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+        shadow-camera-left={-span}
+        shadow-camera-right={span}
+        shadow-camera-top={span}
+        shadow-camera-bottom={-span}
+        shadow-camera-far={span * 4}
+      />
+      <CameraRig
+        view={p.view}
+        nonce={p.viewNonce}
+        dims={{ l, w, total, roomBottom, roomH: h, storeMinX: minX, storeHalfZ: (store?.halfZ ?? 0) + wt, roofH }}
+      />
+      <Building
+        l={l}
+        w={w}
+        total={total}
+        roomBottom={roomBottom}
+        roomH={h}
+        floorVoidH={fh}
+        ceilVoidH={ch}
+        wallT={wt}
+        slabT={slabT}
+        closed={p.closed}
+        roof={roof}
+        alarm={p.discharged}
+        doorOpen={p.discharged && !p.gasOn}
+        door={door}
+        ventAreaM2={p.ventAreaM2}
+        kit={kit}
+      />
+      {p.equipment && <PanelRoomEquipment plan={panels} y={roomBottom} kit={kit} />}
+      <Bank plan={bank} shape={shape} category={p.category} groundY={y0} kit={kit} />
+      {store && <StoreRoomShell room={store} wallT={wt} slabT={slabT} closed={p.closed} kit={kit} />}
+      <Pipes segs={pipes} kit={kit} />
+      <Instances geometry={kit.cyl} material={kit.steel} items={nozzles.bodies} shadow={false} />
+      <Instances geometry={kit.cyl} material={kit.steel} items={nozzles.heads} shadow={false} />
+      {p.people && <People people={people} evacuating={p.discharged} kit={kit} />}
+      {p.gasOn &&
+        layers.map((x) => (
+          <GasCloud
+            key={x.yBottom}
+            nozzles={x.points}
+            l={l}
+            w={w}
+            h={x.h}
+            yBottom={x.yBottom}
+            opacity={CLOUD_OPACITY[p.category]}
+          />
+        ))}
+      <mesh
+        name="__ground"
+        rotation-x={-Math.PI / 2}
+        position={[0, groundY - 0.01, 0]}
+        material={ground.mat}
+        receiveShadow
+      >
+        <planeGeometry args={[span * 24, span * 24]} />
+      </mesh>
+      <Clipper plane={clipPlane} />
+    </>
+  );
+}
+
+export default function Scene3D(props: Scene3DProps) {
+  // insanlı mahalde önce tahliye, sonra gaz (süre şematiktir)
+  const [evacuate, setInside] = useState(false);
+  const { discharged } = props;
+  const [evacuated, setEvacuated] = useState(false);
+  useEffect(() => {
+    if (!discharged || !evacuate) return;
+    const id = window.setTimeout(() => setEvacuated(true), EVACUATION_S * 1000);
+    return () => {
+      window.clearTimeout(id);
+      setEvacuated(false);
+    };
+  }, [discharged, evacuate]);
+  const gasOn = discharged && (!evacuate || evacuated);
+  if (!supportsWebGL()) {
     return (
       <div className="scenefallback">
         3D önizleme bu tarayıcıda kullanılamıyor (WebGL yok). Hesap sonuçları yukarıda çalışmaya devam eder.
@@ -485,110 +369,25 @@ export default function Scene3D({
     );
   }
   return (
-    <div className="canvaswrap">
+    <div className="canvaswrap" role="img" aria-label="Mahal, tüp bankı ve borulamanın 3D önizlemesi">
       <Canvas
         shadows
-        camera={{ position: [maxDim * 1.4, maxDim * 0.9, maxDim * 1.4], fov: 45 }}
+        dpr={[1, 2]}
+        // hareket yokken ekran kartını çalıştırma
+        frameloop={props.discharged ? 'always' : 'demand'}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.localClippingEnabled = true;
         }}
       >
-        <hemisphereLight args={['#d8ecff', '#20293a', 0.55]} />
-        <ambientLight intensity={0.35} />
-        <directionalLight
-          position={[maxDim, maxDim * 1.2, maxDim * 0.6]}
-          intensity={1.4}
-          castShadow
-          shadow-mapSize={[1024, 1024]}
-          shadow-camera-left={-maxDim * 1.5}
-          shadow-camera-right={maxDim * 1.5}
-          shadow-camera-top={maxDim * 1.5}
-          shadow-camera-bottom={-maxDim * 1.5}
-        />
-        <Clipper plane={clipPlane} />
-        {placed.map((x, i) => (
-          <group key={i}>
-            {/* tüm katmanlar kalın duvar alır (boşluklar dahil) */}
-            <ThickWalls l={l} h={x.h} w={w} yCenter={x.yCenter} t={wt} coated={coated} />
-            <Fill L={l} W={w} H={x.h} yBottom={x.yBottom} discharged={discharged} color={color} active={x.on} />
-            {/* dinamik nozullar: alan ızgarası × yükseklik sıraları */}
-            {layerPlans[i].nozzles.flatMap(([nx, nz], ni) =>
-              layerPlans[i].levels.map((ny, li) => (
-                <Nozzle key={`nz-${ni}-${li}`} position={[nx, ny, nz]} showCone={x.on} active={x.on} />
-              )),
-            )}
-          </group>
-        ))}
-        {/* katman taban plakları (en alt: zemin plağı) */}
-        {slabsForLayers(
-          placed.map((p) => p.yBottom),
-          slabT,
-        ).map((s, i) => (
-          <FloorSlab key={i} l={l} w={w} yTop={s.yTop} th={s.th} coated={coated} />
-        ))}
-        {room && (
-          <>
-            {/* tahliye kapağı – arka cephe (pencerelerle çakışmasın) */}
-            <mesh position={[-l / 4, room.yCenter, -(w / 2 + wt) - 0.02]} rotation={[0, Math.PI, 0]}>
-              <planeGeometry args={[Math.min(1.2, room.h * 0.4), Math.min(1.2, room.h * 0.4)]} />
-              <meshBasicMaterial color="#f97316" side={THREE.DoubleSide} />
-            </mesh>
-            {/* kapı – ön cephe */}
-            {openings.door && (
-              <Door
-                x={openings.door.x}
-                yBottom={room.yBottom + openings.door.yOff}
-                zFront={w / 2}
-                w={openings.door.w}
-                h={openings.door.h}
-                wallT={wt}
-              />
-            )}
-            {/* pencereler – sağ cephe */}
-            {openings.windows.map((win, i) => (
-              <Window
-                key={i}
-                z={win.z}
-                yBottom={room.yBottom + win.yOff}
-                xWall={l / 2}
-                w={win.w}
-                h={win.h}
-                wallT={wt}
-              />
-            ))}
-          </>
-        )}
-        {/* beşik çatı – en üst katmanın üstü */}
-        <Roof l={l} w={w} yTop={total / 2} coated={coated} />
-        {/* tüp bankı – hesaplanan adet */}
-        <group position={[bankX, groundY, 0]}>
-          {bank.map(([dx, dz], i) => (
-            <GasCylinder key={i} position={[dx, 0, dz]} />
-          ))}
-          {bank.length > 1 && (
-            <Pipe
-              a={[bank[0][0], bankTopY - groundY, bank[0][1]]}
-              b={[bank[bank.length - 1][0], bankTopY - groundY, bank[bank.length - 1][1]]}
-              r={0.06}
-            />
-          )}
-        </group>
-        {/* temsili borulama (mavi: aktif hat, gri: korumasız boşluktaki hat) */}
-        {pipes.map((p, i) => (
-          <Pipe key={i} a={p.a} b={p.b} color={p.active ? '#38bdf8' : '#64748b'} />
-        ))}
-        <mesh name="__ground" rotation-x={-Math.PI / 2} position={[0, groundY - 0.02, 0]} receiveShadow>
-          <planeGeometry args={[maxDim * 4, maxDim * 4]} />
-          <shadowMaterial opacity={0.35} />
-        </mesh>
-        <gridHelper
-          name="__grid"
-          args={[Math.ceil(maxDim * 2), Math.ceil(maxDim * 2), '#33507e', '#1e293b']}
-          position={[0, groundY - 0.06, 0]}
-        />
-        <Controls />
+        <SceneContent {...props} gasOn={gasOn} onInside={setInside} />
       </Canvas>
+      {props.discharged && (
+        <div className={`scenechip ${props.level}`} role="status">
+          {gasOn ? 'Gaz boşaltılıyor' : 'Ön alarm: personel mahalli terk ediyor'} (şematik) · insan güvenliği:{' '}
+          {LEVEL_TEXT[props.level] ?? LEVEL_TEXT['uyari']}
+        </div>
+      )}
     </div>
   );
 }

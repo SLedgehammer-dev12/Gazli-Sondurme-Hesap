@@ -3,6 +3,46 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Yayınlanmadı]
+
+### ⚠️ Hesap sonuçlarını değiştiren düzeltmeler
+
+- **Ondalık virgül:** "3,5" artık 3,5 olarak okunur (önceden 3). "1.000" gibi belirsiz veya okunamayan girişte
+  sonuç gösterilmez, alan hata verir.
+- **NFPA 2001 konsantrasyonları:** EN/ISO kopyası yerine NFPA 2001:2022 değerleri. A sınıfında otomatik / yalnız elle
+  çalıştırma seçimi eklendi. Tabloda bulunmayan değerler DOĞRULANMADI olarak işaretlenir.
+- **CO₂ derin yangın:** NFPA 12 Tablo 5.4.2.1 (kuru elektrik, arşiv/kanal, toz toplayıcı); açıklık kaybı en az 20 dakika
+  için hesaplanır.
+- **CO₂ yüzey yangını:** Tablo 5.3.2.2 malzeme seçimi; bağlantılı hacimler ayrı faktörle toplanır; asgari miktar
+  dönüşüm faktöründen önce uygulanır.
+- **CO₂ soğuk ortam:** −18 °C altında artış °F başına %1 (önceden °C başına %1).
+- **A sınıfı derin/köz yangını:** otomatik değer kaldırıldı; test veya üretici C değeri gerekir.
+- **Net hacim ≤ 0**, negatif boşluk yüksekliği ve mahalden yüksek açıklık kotu hata verir (önceden 0 kg ve "ok").
+
+- **İnsan güvenliği kontrolü:** tasarım değeri yerine, yukarı yuvarlanan tüp sayısındaki gerçek gazın en yüksek
+  sıcaklıkta ulaştığı konsantrasyon NOAEL/LOAEL ile karşılaştırılır (ISO 14520-1 §3.6.2, NFPA 2001 §7.3.1.2).
+  "En yüksek sıcaklık" ve halokarbon için "Tüp başına dolum" girdileri eklendi. HFC-125 ve HFC-227ea için NFPA 2001
+  maruziyet süresi gösterilir. Eski kayıtlarda en yüksek sıcaklık için 40 °C varsayılır ve bildirilir.
+
+### 3D görünüm
+
+- Mahal, endüstriyel pano odası olarak çizilir: elektrik panoları, kablo tavaları, aydınlatma, kapı, uyarı donanımı.
+  Kameraya bakan duvar ve tavan gizlenir; "Duvar ve tavanı kapat" ile dış görünüm açılır.
+- Tüpler pano odasına bitişik, kapılı ayrı bir tüp odasında gerçekçi ölçülerle, duvara paralel ve ortak kolektöre bağlı dizilir; CO₂ düşük basınç tankı ayrı çizilir.
+- Deşarjda nozullardan çıkan gaz bulutu görünür. Genel, İçeriden, Üstten ve Tüp odası görünümleri eklendi.
+- Trapez sac beşik çatı eklendi; maket görünümünde yalnız bir ucu çizilir, "Çatı" ile kapatılır.
+- Personel eklendi. İnsanlı mahalde deşarj komutunda önce personel çıkar, gaz sonra boşalır (süreler şematiktir).
+- Yükseltilmiş döşeme ve asma tavan alanları formda sürekli açık; asma tavan ızgarası 3D'de görünür.
+- Kamera mahal ölçüsüne uyar; sahne hareketsizken ekran kartı çalışmaz. Korunmayan boşluğa boru çizilmez.
+
+### Diğer
+
+- Web sürümünde erbaseng.com oturum ve yetki kontrolü eklendi; yerel ve masaüstü kullanımda devreye girmez.
+- ISO 6183 seçeneği kaldırıldı (NFPA 12 hesabını kullanıyordu). Eski kayıtlar bildirimle NFPA 12 olarak açılır.
+- "MEC×faktörü uygula" düğmesi kaldırıldı (tablo değerinin altına inebiliyordu).
+- Eski kayıtlarda bilinmeyen gaz sessizce değiştirilmez, bildirilir.
+- Standart PDF'lerinden elle girilmiş bağımsız referans testleri (`tests/golden.test.ts`).
+
 ## [1.0.1] - 2026-09-23 (macOS paket imzası düzeltmesi)
 
 ### 🐛 Düzeltilenler (Fixed)

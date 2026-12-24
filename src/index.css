@@ -45,6 +45,7 @@ body {
   color: var(--muted);
 }
 .badges {
+  flex-wrap: wrap;
   display: flex;
   gap: 8px;
 }
@@ -58,10 +59,11 @@ body {
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
 .card {
+  min-width: 0;
   background: linear-gradient(180deg, #13203c, #0f1930);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -82,7 +84,7 @@ body {
 }
 .row3 {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .field {
@@ -121,7 +123,7 @@ summary:focus-visible {
 }
 .kpi {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin-bottom: 10px;
 }
@@ -218,11 +220,29 @@ button.small {
   color: var(--bad);
 }
 .canvaswrap {
-  height: 380px;
+  position: relative;
+  min-width: 0;
+  height: 540px;
   border: 1px solid var(--line);
   border-radius: 12px;
   overflow: hidden;
-  background: #070d1a;
+  background: #56626f;
+}
+.scenechip {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba(11, 18, 32, 0.85);
+  border-left: 4px solid var(--warn);
+  font-size: 13px;
+}
+.scenechip.ok {
+  border-color: var(--good);
+}
+.scenechip.risk {
+  border-color: var(--bad);
 }
 .scenefallback {
   padding: 40px;
@@ -231,7 +251,7 @@ button.small {
 }
 .scenarios {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 .scenario {
@@ -286,25 +306,25 @@ footer {
 
 @media (max-width: 900px) {
   .grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .row3,
   .kpi,
   .scenarios {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .stdcards {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .voidrow {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .hero {
     flex-wrap: wrap;
     align-items: flex-start;
   }
   .canvaswrap {
-    height: 300px;
+    height: 340px;
   }
 }
 
@@ -315,7 +335,7 @@ footer {
   .row3,
   .kpi,
   .scenarios {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .hero h1 {
     font-size: 22px;
@@ -327,7 +347,7 @@ footer {
 }
 .stdcards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .stdcard {
@@ -355,7 +375,8 @@ footer {
 .stdcard small {
   color: var(--muted);
 }
-details.voids {
+details.voids,
+fieldset.voids {
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
@@ -371,6 +392,11 @@ details.voids summary small {
   color: var(--muted);
   font-weight: 400;
 }
+fieldset.voids legend {
+  padding: 0 6px;
+  font-weight: 600;
+  font-size: 14px;
+}
 .void {
   margin-top: 10px;
   padding-top: 10px;
@@ -378,7 +404,7 @@ details.voids summary small {
 }
 .voidrow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 8px;
   align-items: end;
@@ -514,5 +540,17 @@ details.steps code {
   body {
     background: #fff;
     color: #000;
+  }
+}
+
+.fielderror {
+  color: #fca5a5;
+}
+.field input[aria-invalid='true'] {
+  border-color: #ef4444;
+}
+@media (max-width: 860px) {
+  .stdcards {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

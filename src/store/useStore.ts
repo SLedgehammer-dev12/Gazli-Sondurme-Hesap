@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { hazardLabel, type CalcInput, type GasDef } from '../lib/calc';
+import { hazardLabel, type CalcInput, type GasDef, type StandardId } from '../lib/calc';
 import { gasList } from '../data/validate';
+import { ACTIVE_STANDARDS, sanitizeInput, selectionForStandard } from './sanitize';
 
 export interface Scenario {
   id: number;
@@ -17,6 +18,7 @@ export const initialInput: CalcInput = {
   deductM3: 0,
   altitudeM: 0,
   tempC: 20,
+  maxTempC: 40,
   occupied: true,
   wallT: 0.2,
   sealing: 'orta',
@@ -33,7 +35,14 @@ interface State {
   input: CalcInput;
   scenarios: Scenario[];
   discharged: boolean;
+  /** Kayıtlı veride yapılan düzeltmeler (kullanıcıya gösterilir, saklanmaz). */
+  notices: string[];
+  /** Form dışarıdan yenilendiğinde artar (sıfırla / senaryo yükle). */
+  formVersion: number;
   set: (p: Partial<CalcInput>) => void;
+  /** Standardı değiştirir; kapsam dışı gaz/tehlikeyi geçerli değere çeker. */
+  setStandard: (s: StandardId) => void;
+  dismissNotices: () => void;
   reset: () => void;
   toggleDischarge: () => void;
   addScenario: () => void;
@@ -48,13 +57,29 @@ export const useStore = create<State>()(
       input: { ...initialInput },
       scenarios: [],
       discharged: false,
+      notices: [],
+      formVersion: 0,
       set: (p) =>
         set((s) => {
           // standart/tehlike/gaz değişince manuel konsantrasyon override'ı sıfırlanır
           const clearC = p.standard !== undefined || p.hazard !== undefined || p.gasId !== undefined;
-          return { input: { ...s.input, ...p, ...(clearC ? { customC: undefined } : {}) } };
+          // dolum, tüpe ve gaza özeldir
+          const clearFill = p.gasId !== undefined || p.cylinderId !== undefined;
+          return {
+            input: {
+              ...s.input,
+              ...p,
+              ...(clearC ? { customC: undefined } : {}),
+              ...(clearFill ? { fillKg: undefined } : {}),
+            },
+          };
         }),
-      reset: () => set({ input: { ...initialInput }, discharged: false }),
+      setStandard: (standard) => {
+        if (ACTIVE_STANDARDS.includes(standard)) get().set(selectionForStandard(standard, get().input.gasId));
+      },
+      dismissNotices: () => set({ notices: [] }),
+      reset: () =>
+        set((s) => ({ input: { ...initialInput }, discharged: false, notices: [], formVersion: s.formVersion + 1 })),
       toggleDischarge: () => set((s) => ({ discharged: !s.discharged })),
       addScenario: () =>
         set((s) => {
@@ -79,13 +104,28 @@ export const useStore = create<State>()(
       loadScenario: (id) =>
         set((s) => {
           const found = s.scenarios.find((x) => x.id === id);
-          return found ? { input: { ...found.input } } : {};
+          if (!found) return {};
+          const { input, warnings } = sanitizeInput(found.input, initialInput);
+          return { input, notices: warnings, formVersion: s.formVersion + 1 };
         }),
-      gasDef: () => gasList.find((g) => g.id === get().input.gasId) ?? gasList[0],
+      gasDef: () => {
+        const { gasId } = get().input;
+        const gas = gasList.find((g) => g.id === gasId);
+        if (!gas) throw new Error(`Bilinmeyen gaz: ${gasId}`);
+        return gas;
+      },
     }),
     {
       name: 'gazli-sondurme-hesap-v1',
+      version: 1,
+      // Sürüm 0 kayıtları da merge içinde doğrulanır; alan yapısı aynıdır.
+      migrate: (persisted) => persisted as Pick<State, 'input' | 'scenarios'>,
       partialize: (s) => ({ input: s.input, scenarios: s.scenarios }),
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<Pick<State, 'input' | 'scenarios'>>;
+        const { input, warnings } = sanitizeInput(p.input ?? {}, initialInput);
+        return { ...current, input, notices: warnings, scenarios: Array.isArray(p.scenarios) ? p.scenarios : [] };
+      },
     },
   ),
 );

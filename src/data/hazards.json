@@ -4,7 +4,7 @@
     "standard": "NFPA2001",
     "label": "A – Yüzey yangını",
     "desc": "Adi yanıcılar: ahşap, kumaş, kâğıt, kauçuk, plastik (NFPA 2001 §3.3.4)",
-    "method": "MEC §7.2.2.1.1, tasarım = MEC × 1.2",
+    "method": "§7.2.2.1.2: otomatik MEC × 1.2, yalnız elle MEC × 1.3; en az heptan MEC",
     "safetyFactor": 1.2
   },
   {
@@ -12,8 +12,8 @@
     "standard": "NFPA2001",
     "label": "A – Derin/köz yangını",
     "desc": "Deep-seated fire: yakıt kütlesi içinde, kısıtlı hava erişimli yanma (NFPA 2001 §3.3.10)",
-    "method": "Yüksek konsantrasyon + bekleme süresi, üretici onayı",
-    "safetyFactor": 1.2
+    "method": "Uygulamaya özel test (§7.2.2.1.3) – otomatik değer yoktur",
+    "safetyFactor": 1.0
   },
   {
     "id": "B",
@@ -36,7 +36,7 @@
     "standard": "EN15004",
     "label": "A – Yüzey yangını",
     "desc": "EN 2 A sınıfı katı yanıcılar – yüzey yangınları",
-    "method": "Ek C alan testleri (wood-crib/heptan) × güvenlik faktörü 1.3 (§7.6.1.3)",
+    "method": "Ek C testleri (ahşap kafes + polimer levha) × güvenlik faktörü 1.3 (§7.5.1.3)",
     "safetyFactor": 1.3
   },
   {
@@ -44,15 +44,15 @@
     "standard": "EN15004",
     "label": "A – Derin/köz yangını",
     "desc": "Közlü yangınlar – bazı gazlarda kısıtlıdır, üretici onayı gerekir",
-    "method": "Ajan bölümüne göre kısıtlı + uzatılmış bekleme süresi",
-    "safetyFactor": 1.2
+    "method": "Standart değer vermez – test veya üretici verisi gerekir",
+    "safetyFactor": 1.0
   },
   {
     "id": "B",
     "standard": "EN15004",
     "label": "B – Yanıcı sıvı",
     "desc": "EN 2 B sınıfı yanıcı sıvılar (referans yakıt: heptan)",
-    "method": "Ek B cup-burner (heptan); heptan dışı yakıtlar Ek I",
+    "method": "Ek B cup-burner (heptan)",
     "safetyFactor": 1.3
   },
   {
@@ -60,7 +60,7 @@
     "standard": "EN15004",
     "label": "A – Yüksek risk",
     "desc": "Yoğun kablo yükü, pano, veri merkezi, UPS hacimleri (NFPA Class C karşılığı)",
-    "method": "EN 15004-1 §7.6.1.3 high-hazard tasarım konsantrasyonu – standarttan doğrulayın",
+    "method": "EN 15004-1 §7.5.1.3: yüzey A ile 0.95 × B tasarım değerinin büyüğü",
     "safetyFactor": 1.3
   },
   {
@@ -68,7 +68,7 @@
     "standard": "ISO14520",
     "label": "A – Yüzey yangını",
     "desc": "Adi A sınıfı katı yanıcılar – yüzey yangınları (ISO 14520-1 §7.6)",
-    "method": "Ek C alan testleri (wood-crib/heptan) × güvenlik faktörü 1.3 (§7.6.1.3)",
+    "method": "Ek C testleri (ahşap kafes + polimer levha) × güvenlik faktörü 1.3 (§7.6.1.3)",
     "safetyFactor": 1.3
   },
   {
@@ -76,8 +76,8 @@
     "standard": "ISO14520",
     "label": "A – Derin/köz yangını",
     "desc": "Közlü yangınlar – bazı gazlarda kısıtlıdır, üretici onayı gerekir (ISO 14520-1 §7.6)",
-    "method": "Ajan bölümüne göre kısıtlı + uzatılmış bekleme süresi",
-    "safetyFactor": 1.2
+    "method": "Standart değer vermez – test veya üretici verisi gerekir",
+    "safetyFactor": 1.0
   },
   {
     "id": "B",
@@ -92,7 +92,7 @@
     "standard": "ISO14520",
     "label": "A – Yüksek risk",
     "desc": "Yoğun kablo yükü, pano, veri merkezi, UPS hacimleri (ISO 14520-1 §7.6.1.3)",
-    "method": "§7.6.1.3 high-hazard tasarım konsantrasyonu – standarttan doğrulayın",
+    "method": "§7.6.1.3: yüzey A ile 0.95 × B tasarım değerinin büyüğü",
     "safetyFactor": 1.3
   },
   {
@@ -106,25 +106,25 @@
   {
     "id": "Deep",
     "standard": "NFPA12",
-    "label": "Derin/köz yangını",
-    "desc": "İçin için yanan katılar (NFPA 12 §5.2.3.2)",
-    "method": "NFPA 12 §5.4 (min %50, uzun hold-time)",
+    "label": "Derin yangın – kuru elektrik",
+    "desc": "Genel kuru elektrik tehlikeleri (NFPA 12 Tablo 5.4.2.1)",
+    "method": "Tablo 5.4.2.1: %50, tutma en az 20 dk",
     "safetyFactor": 1.0
   },
   {
-    "id": "Surface",
-    "standard": "ISO6183",
-    "label": "Yüzey yangını",
-    "desc": "Yanıcı sıvı/gaz/katı yüzey yangınları (ISO 6183 §7.3)",
-    "method": "ISO 6183 §7.4 flooding factor (min %34)",
+    "id": "Deep-arsiv",
+    "standard": "NFPA12",
+    "label": "Derin yangın – kâğıt arşivi, kanal, kapalı hendek",
+    "desc": "Dökme kâğıt kayıt deposu, kanallar, üstü kapalı hendekler (NFPA 12 Tablo 5.4.2.1)",
+    "method": "Tablo 5.4.2.1: %65, tutma en az 20 dk",
     "safetyFactor": 1.0
   },
   {
-    "id": "Deep",
-    "standard": "ISO6183",
-    "label": "Derin/köz yangını",
-    "desc": "İçin için yanan katılar (ISO 6183)",
-    "method": "ISO 6183 (min %50, uzun hold-time)",
+    "id": "Deep-toz",
+    "standard": "NFPA12",
+    "label": "Derin yangın – toz toplayıcı, kürk deposu",
+    "desc": "Toz toplayıcılar ve kürk depoları (NFPA 12 Tablo 5.4.2.1)",
+    "method": "Tablo 5.4.2.1: %75, tutma en az 20 dk",
     "safetyFactor": 1.0
   }
 ]

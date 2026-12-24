@@ -17,12 +17,12 @@ afterEach(() => {
 });
 
 describe('App render', () => {
-  it('başlık + varsayılan sonuç görünür (180 m³, ~121.91 kg)', async () => {
+  it('başlık + varsayılan sonuç görünür (180 m³, ~98.78 kg)', async () => {
     render(<App />);
     expect(screen.getByText('Gazlı Söndürme Hesap Aracı')).toBeTruthy();
     expect(screen.getByText('180 m³')).toBeTruthy();
-    // HFC-227ea NFPA2001 C-elektrik %8.5: V=180, S(20°C)=0.13716 → 180/0.13716×8.5/91.5 ≈ 121.91 kg
-    expect(screen.getByText('121.91 kg')).toBeTruthy();
+    // HFC-227ea NFPA2001 C-elektrik %7: V=180, S(20°C)=0.13716 → 180/0.13716×7/93 ≈ 98.78 kg
+    expect(screen.getByText('98.78 kg')).toBeTruthy();
   });
 
   it('3D sahne WebGL yokken fallback gösterir, hesaplar çalışır', async () => {
@@ -30,7 +30,7 @@ describe('App render', () => {
     const fallback = await screen.findByText(/WebGL yok/i);
     expect(fallback).toBeTruthy();
     // fallback'e rağmen sonuç kartı ayakta
-    expect(screen.getByText('121.91 kg')).toBeTruthy();
+    expect(screen.getByText('98.78 kg')).toBeTruthy();
   });
 });
 
@@ -42,18 +42,18 @@ describe('kullanıcı akışı', () => {
     expect(screen.getByText('216 m³')).toBeTruthy();
   });
 
-  it('tehlike sınıfı B seçilince tasarım C ve miktar artar (FM-200 NFPA: %7 → %9)', () => {
+  it('tehlike sınıfı B seçilince tasarım C ve miktar artar (FM-200 NFPA: %7 → %8.7)', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Tehlike sınıfı/), { target: { value: 'B' } });
-    // S=0.13716, 180/0.13716×9/91 ≈ 129.79 kg
-    expect(screen.getByText('129.79 kg')).toBeTruthy();
+    // S=0.13716, 180/0.13716×8.7/91.3 ≈ 125.05 kg
+    expect(screen.getByText('125.05 kg')).toBeTruthy();
   });
 
   it('gaz IG-55 seçilince sonuç m³ + O₂ gösterir', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Söndürme gazı/), { target: { value: 'IG-55' } });
-    // IG-55 NFPA2001 C-elektrik %45.1: m=(180/0.70812)·ln(100/54.9) ≈ 152.43 kg → Vref ≈ 107.94 m³
-    expect(screen.getByText('107.94 m³')).toBeTruthy();
+    // IG-55 NFPA2001 C-elektrik %42.7: m=(180/0.70812)·ln(100/57.3) ≈ 141.55 kg → Vref ≈ 100.24 m³
+    expect(screen.getByText('100.24 m³')).toBeTruthy();
     expect(screen.getByText(/Deşarj sonrası O₂/)).toBeTruthy();
   });
 
@@ -92,7 +92,7 @@ describe('standart öncelikli akış', () => {
 
   it('standart değişince tehlike sıfırlanır ve sonuç yeniden hesaplanır', () => {
     render(<App />);
-    expect(screen.getByText('121.91 kg')).toBeTruthy(); // NFPA C-elektrik %8.5
+    expect(screen.getByText('98.78 kg')).toBeTruthy(); // NFPA C-elektrik %7
     fireEvent.click(screen.getByRole('radio', { name: /EN 15004/ }));
     // tehlike A-yüzey'e döndü: FM-200 EN A-yüzey %7.9 → 112.57 kg
     expect(screen.getByText('112.57 kg')).toBeTruthy();
@@ -101,7 +101,7 @@ describe('standart öncelikli akış', () => {
 
   it('tehlike sınıfı seçenekleri seçili standardın C değerlerini gösterir', () => {
     render(<App />);
-    expect(screen.getByRole('option', { name: /C – Enerjili elektrik.*%8\.5/ })).toBeTruthy();
+    expect(screen.getByRole('option', { name: /C – Enerjili elektrik.*%7$/ })).toBeTruthy();
   });
 });
 
@@ -168,12 +168,27 @@ describe('3D görünüm kontrolleri', () => {
     expect(inp.value).toBe('0.3');
   });
 
-  it('kaplama düğmesi açılıp kapatılabilir', () => {
+  it('pano ve duvar seçenekleri açılıp kapatılabilir', () => {
     render(<App />);
-    const box = screen.getByLabelText<HTMLInputElement>(/Kaplama/);
-    expect(box.checked).toBe(true);
-    fireEvent.click(box);
-    expect(box.checked).toBe(false);
+    for (const [label, initial] of [
+      [/Elektrik panoları/, true],
+      [/^Personel$/, true],
+      [/^Çatı$/, true],
+      [/Duvar ve tavanı kapat/, false],
+    ] as const) {
+      const box = screen.getByLabelText<HTMLInputElement>(label);
+      expect(box.checked).toBe(initial);
+      fireEvent.click(box);
+      expect(box.checked).toBe(!initial);
+    }
+  });
+
+  it('kamera görünümü seçilir', () => {
+    render(<App />);
+    const btn = screen.getByRole('button', { name: 'İçeriden' });
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(btn);
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('kesit ekseni seçilince konum kaydırıcısı görünür', () => {
@@ -203,7 +218,7 @@ describe('konsantrasyon override', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Tasarım konsantrasyonu/), { target: { value: '8' } });
     fireEvent.click(screen.getByText('Tablo değerine sıfırla'));
-    expect(screen.getByText('121.91 kg')).toBeTruthy();
+    expect(screen.getByText('98.78 kg')).toBeTruthy();
   });
 });
 
@@ -213,19 +228,16 @@ describe('Faz B: doğrulama ve izlenebilirlik', () => {
     expect(screen.queryByText(/DOĞRULANMADI/)).toBeNull();
   });
 
-  it('MEC × güvenlik faktörü izlenebilirliği ve uygulama düğmesi', () => {
+  it('MEC × güvenlik faktörü izlenebilirliği görünür', () => {
     render(<App />);
-    // FM-200 NFPA C-elektrik: MEC %6.1 × 1.35 = %8.2
-    expect(screen.getByText(/MEC %6\.1 × güvenlik faktörü 1\.35 = %8\.2/)).toBeTruthy();
-    fireEvent.click(screen.getByText('MEC×faktörü uygula'));
-    expect(screen.getByText('Tablo değerine sıfırla')).toBeTruthy();
+    expect(screen.getByText(/A sınıfı MEC %5\.2 × 1\.35 = %7\.02/)).toBeTruthy();
   });
 
   it('inert seçilince kütle (kg) de gösterilir', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Söndürme gazı/), { target: { value: 'IG-55' } });
-    // V=180, C-elektrik %45.1 → m ≈ 152.43 kg
-    expect(screen.getByText(/≈ 152\.43 kg/)).toBeTruthy();
+    // V=180, C-elektrik %42.7 → m ≈ 141.55 kg
+    expect(screen.getByText(/≈ 141\.55 kg/)).toBeTruthy();
   });
 });
 
@@ -245,6 +257,9 @@ describe('Faz C: mühendislik girdileri', () => {
   it('derin/köz yangını ek uyarısı görünür', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Tehlike sınıfı/), { target: { value: 'A-derin' } });
+    // standart değer vermez: C girilene kadar miktar gösterilmez
+    expect(screen.getByRole('alert').textContent).toMatch(/test veya üretici/);
+    fireEvent.change(screen.getByLabelText(/Tasarım konsantrasyonu/), { target: { value: '9' } });
     expect(screen.getByText(/Derin\/köz yangını: yüksek konsantrasyon/)).toBeTruthy();
   });
 });

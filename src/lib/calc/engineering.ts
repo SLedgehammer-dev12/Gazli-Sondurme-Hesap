@@ -20,9 +20,19 @@ export const DISCHARGE_TIME_CO2_DEEP_S = 420;
 /** Tahliye kapağı için izin verilen temsili hava hızı (m/s). */
 export const VENT_MAX_VELOCITY_MS = 5;
 
+/** CO₂ derin yangın sınıfı mı? (NFPA 12 §5.4) */
+export function isCo2Deep(hazard: HazardClass): boolean {
+  return hazard === 'Deep' || hazard.startsWith('Deep-');
+}
+
+/** Asgari tutma süresi (dk): CO₂ derin yangında 20 (NFPA 12 §5.4.1.1), diğerlerinde 10. */
+export function minHoldTimeMin(hazard: HazardClass): number {
+  return isCo2Deep(hazard) ? 20 : 10;
+}
+
 export function dischargeTimeS(category: GasCategory, hazard: HazardClass): number {
   if (category === 'halocarbon') return DISCHARGE_TIME_HALOCARBON_S;
-  if (category === 'co2') return hazard === 'Deep' ? DISCHARGE_TIME_CO2_DEEP_S : DISCHARGE_TIME_CO2_SURFACE_S;
+  if (category === 'co2') return isCo2Deep(hazard) ? DISCHARGE_TIME_CO2_DEEP_S : DISCHARGE_TIME_CO2_SURFACE_S;
   return hazard === 'B' ? DISCHARGE_TIME_INERT_B_S : DISCHARGE_TIME_INERT_A_S;
 }
 
@@ -44,6 +54,23 @@ export const CO2_FLOODING_TABLE: readonly Co2Row[] = [
   { maxVolumeM3: 1415.0, volumeFactorM3PerKg: 1.25, floodingFactorKgM3: 0.8, minQuantityKg: 113.5 },
   { maxVolumeM3: Infinity, volumeFactorM3PerKg: 1.37, floodingFactorKgM3: 0.74, minQuantityKg: 1135.0 },
 ];
+
+/**
+ * NFPA 12:2022 Tablo 5.4.2.1 – derin yangın için tehlikeye özgü faktör (kg/m³) ve asgari miktar.
+ * Kuru elektrik: < 56.6 m³ → 1.60; üstü → 1.33 (en az 91 kg).
+ */
+export function co2DeepFactor(hazard: HazardClass, vNet: number): { factorKgM3: number; minKg: number } {
+  switch (hazard) {
+    case 'Deep':
+      return vNet < 56.6 ? { factorKgM3: 1.6, minKg: 0 } : { factorKgM3: 1.33, minKg: 91 };
+    case 'Deep-arsiv':
+      return { factorKgM3: 2.0, minKg: 0 };
+    case 'Deep-toz':
+      return { factorKgM3: 2.66, minKg: 0 };
+    default:
+      throw new Error(`Bilinmeyen derin yangın sınıfı: ${hazard}`);
+  }
+}
 
 function co2Row(vNet: number): Co2Row {
   const v = Math.max(0, vNet);
@@ -73,17 +100,17 @@ export function co2VolumeFactorForVolume(vNet: number): number {
  */
 export function co2MaterialConversionFactor(designC: number): number {
   if (!(designC > 34)) return 1;
-  if (designC >= 100) return 0;
+  if (designC >= 100) throw new Error('CO₂ konsantrasyonu %100 altında olmalı');
   return Math.log(100 / (100 - designC)) / Math.log(100 / (100 - 34));
 }
 
 /**
  * NFPA 12 §5.3.5.3/.4 – aşırı sıcaklık düzeltmesi.
- * > 93 °C: her 2.8 °C için +%1; < −18 °C: her °C için +%1.
+ * > 93 °C: her 2.8 °C için +%1; < −18 °C: her °F için +%1 (= °C başına %1.8).
  */
 export function co2TemperatureFactor(tempC: number): number {
   if (tempC > 93) return 1 + (tempC - 93) / 2.8 / 100;
-  if (tempC < -18) return 1 + (-18 - tempC) / 100;
+  if (tempC < -18) return 1 + ((-18 - tempC) * 1.8) / 100;
   return 1;
 }
 
@@ -191,11 +218,11 @@ export interface Advisory {
 }
 
 /** Sızdırmazlık + hedef tutma süresi değerlendirmesi (door-fan testi önerisi). */
-export function holdTimeAdvisory(sealing: SealingLevel, holdTimeMin: number): Advisory {
-  if (!Number.isFinite(holdTimeMin) || holdTimeMin < 10) {
+export function holdTimeAdvisory(sealing: SealingLevel, holdTimeMin: number, minimumMin = 10): Advisory {
+  if (!Number.isFinite(holdTimeMin) || holdTimeMin < minimumMin) {
     return {
       level: 'risk',
-      message: `Hedef tutma süresi ${holdTimeMin} dk – standart minimum 10 dk'nın altında.`,
+      message: `Hedef tutma süresi ${holdTimeMin} dk – standart minimum ${minimumMin} dk'nın altında.`,
     };
   }
   if (sealing === 'zayif') {

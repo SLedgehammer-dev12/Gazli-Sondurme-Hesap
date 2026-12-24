@@ -4,14 +4,14 @@
 [![Release](https://img.shields.io/github/v/release/SLedgehammer-dev12/Gazli-Sondurme-Hesap)](https://github.com/SLedgehammer-dev12/Gazli-Sondurme-Hesap/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-NFPA 2001 / EN 15004 / ISO 14520 (temiz gaz) ve NFPA 12 / ISO 6183 (CO₂) toplam taşkın
+NFPA 2001 / EN 15004 / ISO 14520 (temiz gaz) ve NFPA 12 (CO₂) toplam taşkın
 (total flooding) **ön hesap** aracı.
 Vite + React + TypeScript + Three.js (React Three Fiber); masaüstü sürümleri Electron ile paketlenir.
 
 > Yasal uyarı: Konsantrasyon değerleri ilgili NFPA/EN/ISO bölümlerinden alınmıştır
-> (`designVerified: true`). Deşarj süresi, tahliye kapağı ve hold-time değerlendirmesi
+> (tabloda bulunmayan NFPA hücreleri uygulamada DOĞRULANMADI olarak işaretlenir). Deşarj süresi, tahliye kapağı ve hold-time değerlendirmesi
 > **şematiktir**. CO₂ açıklık/ventilasyon telafisi NFPA 12 A.5.5.2 denklemini kullanır
-> (iç/dış sıcaklık eşit varsayımı; §5.4 derin yangın ve uzatılmış deşarj kapsam dışıdır).
+> (iç/dış sıcaklık eşit varsayımı; uzatılmış deşarj tasarımı kapsam dışıdır). ISO 6183 hesabı yoktur.
 > Gerçek projelendirmede güncel standart + üretici onaylı akış yazılımı +
 > door-fan testi + mühendis onayı zorunludur.
 
@@ -42,7 +42,7 @@ Terminal ile:
 npm install      # bağımlılıklar (ilk sefer)
 npm run dev      # http://localhost:5173
 npm run electron # masaüstü kabuğunda çalıştır (önce npm run build)
-npm test         # 284 test (birim + fonksiyonel)
+npm test         # 390 test (birim + fonksiyonel)
 npm run lint     # ESLint (type-aware)
 npm run format   # Prettier ile biçimlendir
 npm run test:coverage  # kapsam raporu + eşik kontrolü (coverage/)
@@ -89,9 +89,10 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
 - `src/lib/calc/` – saf hesap motoru:
   - `halocarbon.ts` – W = (Vnet/S)·C/(100−C)·F, S = k1+k2·T
   - `inert.ts` – m = (Vnet/S)·ln(100/(100−C))·F, S = k1+k2·T (ISO 14520-1 formül 4)
-  - `co2.ts` – W = Vnet·q(hacim)·f_malzeme·f_sıcaklık + telafiler, q = NFPA 12 Tablo 5.3.3(b);
-    açıklık telafisi §5.3.5.1 (A.5.5.2 denklemi, 1 dk öngörülen kayıp) ve havalandırma telafisi
-    §5.3.5.2 (deşarj süresince taşınan hacim ÷ hacim faktörü, C>%34'te malzeme faktörü)
+  - `achieved.ts` – kurulu gazla en düşük/en yüksek sıcaklıkta ulaşılan konsantrasyon, maruziyet süresi
+  - `design.ts` – standart + tehlike + çalıştırma şekli + malzemeye göre tasarım konsantrasyonu
+  - `co2.ts` – yüzey: Σ max(V·q, min)·f_malzeme (Tablo 5.3.3(b)), derin: Tablo 5.4.2.1;
+    telafiler ve sıcaklık faktörü toplam miktara uygulanır
   - `corrections.ts` – irtifa F = P(h)/P0 (ISO 14520-1 §7.8), özgül hacim, inert NOAEL/LOAEL irtifa tablosu
   - `safety.ts` (NOAEL/LOAEL, O₂, CO₂), `engineering.ts` (deşarj süresi, tahliye kapağı,
     hold-time, CO₂ tablo/dönüşüm, A.5.5.2 kaçak debisi + telafi fonksiyonları), `steps.ts`
@@ -104,7 +105,7 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
 - `src/components/ReportView.tsx` – yazdırma (PDF) raporu: girdiler, hesap adımları,
   sonuç, güvenlik uyarıları, yasal uyarı (ekranda gizli, yazdırmada görünür)
 - `src/data/gases.json` – 10 temiz gaz + CO₂; standart bazlı tasarım C matrisleri
-  (NFPA 2001 / EN 15004 / ISO 14520 / NFPA 12 / ISO 6183), MEC/güvenlik faktörü,
+  (NFPA 2001 / EN 15004 / ISO 14520 / NFPA 12), MEC/güvenlik faktörü,
   halokarbon/inert özgül hacim sabitleri (k1/k2), dolum yoğunluğu, NOAEL/LOAEL,
   `designVerified`/`designEdition` (kaynak standart bölümüyle)
 - `src/data/hazards.json` – standart bazlı tehlike sınıfları + `safetyFactor`
@@ -112,7 +113,9 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
   EN 2'de C sınıfı yanıcı gazdır, toplam taşkın kapsamı dışındadır)
 - `src/data/cylinders.json` – halokarbon tüpler hacim (L), inert tüpler m³;
   halokarbon kapasitesi gaz dolum yoğunluğundan hesaplanır
-- `src/components/Scene3D.tsx` – şematik 3D oda + deşarj animasyonu (saf geometri yardımcıları testlidir)
+- `src/lib/scene/layout.ts` – pano odası, tüp odası, çatı, personel ve kamera yerleşimi (saf, testli)
+- `src/components/Scene3D.tsx`, `src/components/scene/` – 3D pano odası, tüp odası, borulama ve deşarj bulutu
+  (temsilidir; hesaba girmez)
 - `src/App.tsx` – 6 adımlı wizard (standart → mahal → tehlike/gaz → sonuç → 3D → karşılaştırma)
 - `electron/` – masaüstü kabuğu (`main.cjs`, `preload.cjs`); `electron-builder.yml` – paketleme;
   `build/` – uygulama ikonları (png/icns/ico)

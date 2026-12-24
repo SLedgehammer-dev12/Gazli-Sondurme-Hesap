@@ -18,7 +18,7 @@ import {
   gasesForStandard,
   holdTimeAdvisory,
   inertLimitsAtAltitude,
-  mecFor,
+  designTrace,
   netVolume,
   safetyFactorFor,
   specificVolume,
@@ -36,9 +36,9 @@ const novec = list.find((g) => g.id === 'FK-5-1-12')!;
 const co2 = list.find((g) => g.id === 'CO2')!;
 
 const MATRIX: { std: StandardId; hazards: string[] }[] = [
-  { std: 'NFPA2001', hazards: ['A-yuzey', 'A-derin', 'B', 'C-elektrik'] },
-  { std: 'EN15004', hazards: ['A-yuzey', 'A-derin', 'B', 'A-yuksek'] },
-  { std: 'ISO14520', hazards: ['A-yuzey', 'A-derin', 'B', 'A-yuksek'] },
+  { std: 'NFPA2001', hazards: ['A-yuzey', 'B', 'C-elektrik'] },
+  { std: 'EN15004', hazards: ['A-yuzey', 'B', 'A-yuksek'] },
+  { std: 'ISO14520', hazards: ['A-yuzey', 'B', 'A-yuksek'] },
 ];
 
 function base(over: Partial<CalcInput> = {}): CalcInput {
@@ -321,8 +321,9 @@ describe('Faz B: veri izlenebilirliği ve güvenlik', () => {
   });
 
   it('MEC ve güvenlik faktörü izlenebilir', () => {
-    expect(mecFor(fm200, 'C-elektrik')).toBe(6.1);
-    expect(mecFor(fm200, 'A-yuksek')).toBe(6.1);
+    expect(designTrace({ standard: 'NFPA2001', hazard: 'C-elektrik' }, fm200)).toBe('A sınıfı MEC %5.2 × 1.35 = %7.02');
+    expect(designTrace({ standard: 'EN15004', hazard: 'B' }, fm200)).toBe('MEC %6.9 × 1.3 = %8.97');
+    expect(designTrace({ standard: 'EN15004', hazard: 'A-derin' }, fm200)).toBeNull();
     expect(safetyFactorFor('NFPA2001', 'B')).toBe(1.3);
     expect(safetyFactorFor('EN15004', 'A-yuzey')).toBe(1.3);
     expect(safetyFactorFor('NFPA2001', 'C-elektrik')).toBe(1.35);
@@ -409,7 +410,7 @@ describe('Faz C: mühendislik yardımcıları ve hesap adımları', () => {
   });
 });
 
-describe('CO₂ modülü (NFPA 12 / ISO 6183)', () => {
+describe('CO₂ modülü (NFPA 12)', () => {
   it('flooding factor hacme göre NFPA 12 Tablo 5.3.3(b) ile uyumlu', () => {
     expect(co2FloodingFactorForVolume(3)).toBeCloseTo(1.15, 2);
     expect(co2FloodingFactorForVolume(10)).toBeCloseTo(1.07, 2);
@@ -435,14 +436,14 @@ describe('CO₂ modülü (NFPA 12 / ISO 6183)', () => {
 
   it('CO₂ miktarı tablo ile hesaplanır (V=100, yüzey → 90 kg)', () => {
     const r = calculate(base({ gasId: 'CO2', standard: 'NFPA12', hazard: 'Surface' }), co2);
-    expect(r.floodingFactorKgM3).toBeCloseTo(0.9, 2);
+    expect(r.co2Volumes![0].q).toBeCloseTo(0.9, 2);
     expect(r.agentKg).toBeCloseTo(90, 0); // 100 × 0.90 × 1
   });
 
-  it('derin yangında dönüşüm faktörü uygulanır (V=100, %50 → ~150 kg)', () => {
+  it('derin yangında Tablo 5.4.2.1 faktörü kullanılır (V=100, kuru elektrik → 133 kg)', () => {
     const r = calculate(base({ gasId: 'CO2', standard: 'NFPA12', hazard: 'Deep' }), co2);
-    expect(r.materialConversionFactor).toBeCloseTo(1.668, 2);
-    expect(r.agentKg).toBeCloseTo(150.1, 0); // 100 × 0.90 × 1.668
+    expect(r.materialConversionFactor).toBe(1);
+    expect(r.agentKg).toBe(133); // 100 × 1.33
   });
 
   it('CO₂ deşarj süresi yüzey 60 s, derin 420 s', () => {
@@ -457,9 +458,9 @@ describe('CO₂ modülü (NFPA 12 / ISO 6183)', () => {
     expect(r.altitudeFactor).toBe(1);
   });
 
-  it('CO₂ yalnız NFPA12 / ISO6183 kapsamında', () => {
+  it('CO₂ yalnız NFPA12 kapsamında; ISO6183 yöntemi eklenene kadar kapalı', () => {
     expect(gasesForStandard(list, 'NFPA12').map((g) => g.id)).toContain('CO2');
-    expect(gasesForStandard(list, 'ISO6183').map((g) => g.id)).toContain('CO2');
+    expect(gasesForStandard(list, 'ISO6183')).toEqual([]);
     expect(gasesForStandard(list, 'NFPA2001').map((g) => g.id)).not.toContain('CO2');
   });
 

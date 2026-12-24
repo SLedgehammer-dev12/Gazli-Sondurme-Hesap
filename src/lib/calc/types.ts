@@ -67,11 +67,18 @@ export interface GasDef {
   designVerified?: boolean;
   /** Doğrulandığı baskı (örn. "NFPA 2001-2022", "EN 15004-5:2020") */
   designEdition?: string;
-  /** designC[%] – standart × o standardın tehlike sınıfı matrisi (ÖRNEK değerler) */
+  /** designC[%] – standart × o standardın tehlike sınıfı matrisi (NFPA A sınıfı: otomatik algılama) */
   designC: Partial<Record<StandardId, Record<string, number>>>;
-  /** mec[%] – minimum söndürme konsantrasyonu (bilgi amaçlı, ÖRNEK) */
+  /** NFPA 2001 §7.2.2.1.2: yalnız elle çalıştırılan sistemde tasarım C (%). */
+  designCManualActuation?: Record<string, number>;
+  /** Standartta tablo değeri bulunmayan (üretici/listeleme verisi gereken) hücreler. */
+  unverifiedDesign?: Partial<Record<StandardId, string[]>>;
+  /** mec[%] – EN/ISO minimum söndürme konsantrasyonu (A yüzey, B) */
   mec: Record<string, number>;
+  /** mecNfpa[%] – NFPA 2001 MEC (A yüzey: Tablo A.7.2.2.3(b), B: heptan, Tablo A.7.2.2.2.1) */
+  mecNfpa?: Record<string, number>;
   source: string;
+  sourceNfpa?: string;
 }
 
 export interface RoomInput {
@@ -104,10 +111,20 @@ export interface VoidSpace {
 export type SealingLevel = 'iyi' | 'orta' | 'zayif';
 
 export interface CalcInput extends RoomInput {
+  /** Mahalin görebileceği en yüksek sıcaklık (°C); insan güvenliği kontrolü bu değerde yapılır. `tempC` en düşüğüdür. */
+  maxTempC?: number;
+  /** Seçili tüp tipi (yoksa kategorinin ilk tipi). */
+  cylinderId?: string;
+  /** Halokarbon tüp başına gerçek dolum (kg); yoksa tüp tam dolu sayılır. */
+  fillKg?: number;
   gasId: string;
   standard: StandardId;
   hazard: HazardClass;
   customC?: number; // manuel override (%)
+  /** NFPA 2001 §7.2.2.1.2 – otomatik algılamalı mı, yalnız elle mi (varsayılan: auto). */
+  actuation?: 'auto' | 'manual';
+  /** NFPA 12 Tablo 5.3.2.2 malzemesi (yalnız CO₂ yüzey yangını); yoksa %34. */
+  co2Material?: string;
   /** NFPA 12 §5.3.5.1 – kapatılamayan açıklık alanı (m², akış katsayısı dahil). */
   openingAreaM2?: number;
   /** Açıklığın tabandan yüksekliği (m); statik yükseklik h = H − bu değer. */
@@ -116,7 +133,29 @@ export interface CalcInput extends RoomInput {
   ventAirflowM3Min?: number;
 }
 
+/** CO₂ hesabında ayrı değerlendirilen hacim ve tablo miktarı (dönüşüm/sıcaklık hariç). */
+export interface Co2VolumeShare {
+  label: string;
+  volumeM3: number;
+  q: number;
+  minKg: number;
+  kg: number;
+}
+
+/** Kurulu gazın en düşük ve en yüksek sıcaklıkta oluşturduğu konsantrasyon. */
+export interface AchievedConcentration {
+  /** Tüp verilmediyse null (tam gerekli miktar) */
+  cylinders: number | null;
+  /** Kurulu miktar: halokarbon kg, inert m³ */
+  installed: number;
+  maxTempC: number;
+  atMinTemp: number;
+  atMaxTemp: number;
+}
+
 export interface CalcResult {
+  /** CO₂'de yok (tasarım değeri zaten ölümcül). */
+  achieved?: AchievedConcentration;
   vNet: number;
   /** Hacim dökümü: ana mahal + korumalı boşluklar (m³) */
   vBreakdown: { room: number; floor: number; ceil: number };
@@ -128,19 +167,27 @@ export interface CalcResult {
   altitudeFactor: number;
   agentKg: number | null; // halokarbon VE inert (kütle)
   agentM3: number | null; // inert (20°C, 1.013 bar'da referans gaz hacmi)
-  o2After: number | null; // inert/CO₂ sonrası O2 %
+  o2After: number | null; // inert: en yüksek C'de, CO₂: tasarım C'de kalan O2 %
   safety: SafetyStatus;
   formula: string;
   /** Deşarj süresi (s): halokarbon 10, inert 60/120, CO₂ 60/420. */
   dischargeTimeS?: number;
   /** Tahmini tahliye kapağı alanı (m²) – şematik. */
   ventAreaM2?: number;
-  /** CO₂ flooding factor (kg/m³) – NFPA 12 Tablo 5.3.3(b), yalnızca CO₂ için. */
-  floodingFactorKgM3?: number;
+  /** Tasarım değeri standarttan doğrulandı mı? (manuel C'de false) */
+  designVerified?: boolean;
+  /** CO₂ hacim payları – yüzey: Tablo 5.3.3(b), derin: Tablo 5.4.2.1. */
+  co2Volumes?: Co2VolumeShare[];
+  /** CO₂ sıcaklık faktörü – NFPA 12 §5.3.5.3/.4, toplam miktara uygulanır. */
+  temperatureFactor?: number;
+  /** Açıklıktan kaçak debisi (kg/dk) – A.5.5.2. */
+  openingLossKgPerMin?: number;
+  /** Derin yangında hesaba giren tutma süresi (dk). */
+  holdTimeUsedMin?: number;
+  /** Derin yangında ilk 2 dakikada gereken miktar (kg) – §5.5.2.3. */
+  firstTwoMinKg?: number;
   /** CO₂ malzeme dönüşüm faktörü (C>%34 için >1) – NFPA 12 §5.3.4. */
   materialConversionFactor?: number;
-  /** CO₂ tablo minimum miktarı (kg) – NFPA 12 Tablo 5.3.3(b) kolon C. */
-  minQuantityKg?: number;
   /** CO₂ temel miktarı (telafi hariç, kg) – NFPA 12 §5.3.3. */
   baseAgentKg?: number;
   /** Kapatılamayan açıklık telafisi (kg) – NFPA 12 §5.3.5.1 / A.5.5.2. */

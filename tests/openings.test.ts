@@ -1,156 +1,296 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildPipePlan,
-  cylinderBankLayout,
+  doorLayout,
   MAX_NOZZLES,
   nozzleLayout,
   nozzleLevels,
   nozzleTiers,
-  openingsLayout,
-  outerDims,
-  ROOF_OVERHANG,
-  ROOF_PITCH_DEG,
-  roofGeometry,
   sectionPlane,
-  slabsForLayers,
+  type PipeSeg,
+  type V3,
 } from '../src/lib/scene/geometry';
+import {
+  AISLE,
+  alongPath,
+  bankLayout,
+  CABINET_D,
+  CABINET_W,
+  cameraPose,
+  cylinderShape,
+  MAX_DRAWN_CYLINDERS,
+  panelRoomLayout,
+  personnelLayout,
+  roofLayout,
+  STORE_AISLE,
+  storeRoomLayout,
+} from '../src/lib/scene/layout';
+import { cylinderData } from '../src/data/validate';
 
-describe('openingsLayout', () => {
-  it('normal oda: kapı + 2 pencere', () => {
-    const r = openingsLayout(10, 3, 6);
-    expect(r.door).toMatchObject({ w: 1.0, h: 2.1 });
-    expect(r.windows).toHaveLength(2);
-    expect(r.windows[0].w).toBeCloseTo(1.4, 5);
-    expect(r.windows[0].h).toBeCloseTo(1.2, 5);
-    expect(r.windows[0].yOff).toBeCloseTo(0.9, 5);
-  });
+/** p noktası a-b doğru parçası üzerinde mi? */
+const onSeg = (p: V3, s: PipeSeg) => {
+  const d = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  return Math.abs(d(s.a, p) + d(p, s.b) - d(s.a, s.b)) < 1e-9;
+};
+/** Dallar ana hattı z=0'da ortadan kesebilir; uçlarla birlikte bu nokta da denenir. */
+const joints = (s: PipeSeg): V3[] => [s.a, s.b, [s.a[0], s.a[1], 0], [s.b[0], s.b[1], 0]];
+/** Tüm segmentler tek parça hâlinde bağlı mı? */
+const connected = (segs: PipeSeg[]) => {
+  const touch = (p: PipeSeg, q: PipeSeg) => [...joints(p), ...joints(q)].some((c) => onSeg(c, p) && onSeg(c, q));
+  const seen = new Set([0]);
+  for (let size = 0; size < seen.size;) {
+    size = seen.size;
+    segs.forEach((s, i) => {
+      if ([...seen].some((j) => touch(s, segs[j]))) seen.add(i);
+    });
+  }
+  return seen.size === segs.length;
+};
 
-  it('küçük odada açıklık üretilmez', () => {
-    const r = openingsLayout(1, 1, 1);
-    expect(r.door).toBeNull();
-    expect(r.windows).toHaveLength(0);
-  });
-
-  it('orta odada tek pencere + kısık kapı', () => {
-    const r = openingsLayout(4, 1.4, 2);
-    expect(r.door!.w).toBeCloseTo(1.0, 5);
-    expect(r.door!.h).toBeCloseTo(1.05, 5);
-    expect(r.windows).toHaveLength(1);
-    expect(r.windows[0].w).toBeCloseTo(0.56, 5);
+describe('doorLayout', () => {
+  it('normal odada 1.0 × 2.1 m kapı, küçük odada kapı yok', () => {
+    expect(doorLayout(10, 3)).toEqual({ x: -2.5, w: 1.0, h: 2.1 });
+    expect(doorLayout(1, 1)).toBeNull();
   });
 
   it('kapı duvar dışına taşmaz', () => {
     for (const l of [1.2, 2, 5, 20]) {
-      const r = openingsLayout(l, 3, 6);
-      if (r.door) expect(Math.abs(r.door.x) + r.door.w / 2).toBeLessThanOrEqual(l / 2 + 1e-9);
+      const r = doorLayout(l, 3)!;
+      expect(Math.abs(r.x) + r.w / 2).toBeLessThanOrEqual(l / 2 + 1e-9);
     }
   });
 });
 
-describe('cylinderBankLayout', () => {
-  it('tek tüp merkezdedir', () => {
-    expect(cylinderBankLayout(1)).toEqual([[0, 0]]);
+describe('panelRoomLayout', () => {
+  it('10×6×3 m odada iki sıra pano ve kablo tavası', () => {
+    const r = panelRoomLayout(10, 6, 3);
+    expect(r.rows).toHaveLength(2);
+    expect(r.cabinets).toHaveLength(20);
+    expect(r.cabinetH).toBeCloseTo(2.1, 5);
+    expect(r.trayY!).toBeLessThan(3);
   });
 
-  it('4 ve altı tek sıra dizilir', () => {
-    const r = cylinderBankLayout(3);
-    expect(r).toHaveLength(3);
-    expect(r.every(([, dz]) => dz === 0)).toBe(true);
-    expect(r[0][0]).toBeCloseTo(-0.75, 5);
-    expect(r[2][0]).toBeCloseTo(0.75, 5);
+  it.each([
+    [2.2, 2, 2.4],
+    [10, 6, 3],
+    [20, 10, 4],
+    [40, 25, 6],
+    [200, 200, 10],
+  ])('%s×%s×%s: panolar odada kalır, üst üste binmez, önünde koridor var', (l, w, h) => {
+    const r = panelRoomLayout(l, w, h);
+    expect(r.cabinets.length).toBeGreaterThan(0);
+    for (const c of r.cabinets) {
+      expect(Math.abs(c.x) + CABINET_W / 2).toBeLessThanOrEqual(l / 2);
+      expect(Math.abs(c.z) + CABINET_D / 2).toBeLessThanOrEqual(w / 2);
+    }
+    const zs = [...new Set(r.cabinets.map((c) => c.z))].sort((a, b) => a - b);
+    zs.slice(1).forEach((z, i) => expect(z - zs[i] - CABINET_D).toBeCloseTo(AISLE, 9));
+    for (const z of zs) {
+      const xs = r.cabinets
+        .filter((c) => c.z === z)
+        .map((c) => c.x)
+        .sort((a, b) => a - b);
+      xs.slice(1).forEach((x, i) => expect(x - xs[i]).toBeGreaterThanOrEqual(CABINET_W - 1e-9));
+    }
+    expect(r.cabinetH).toBeLessThan(h);
   });
 
-  it('5 ve üstü iki sıraya geçer (3+2)', () => {
-    const r = cylinderBankLayout(5);
-    expect(r).toHaveLength(5);
-    expect(r.filter(([, dz]) => dz === 0)).toHaveLength(3);
-    expect(r.filter(([, dz]) => dz > 0)).toHaveLength(2);
+  it('alçak veya dar hacme pano konmaz', () => {
+    expect(panelRoomLayout(10, 6, 1.2).cabinets).toEqual([]);
+    expect(panelRoomLayout(10, 1, 3).cabinets).toEqual([]);
   });
 
-  it('6 tüp 3+3 dizilir', () => {
-    const r = cylinderBankLayout(6);
-    expect(r).toHaveLength(6);
-    expect(r.filter(([, dz]) => dz === 0)).toHaveLength(3);
-    expect(r.filter(([, dz]) => dz > 0)).toHaveLength(3);
+  it('tavana yakın panoda kablo tavası çizilmez', () => {
+    expect(panelRoomLayout(10, 6, 2.5).trayY).toBeNull();
+  });
+});
+
+describe('bankLayout', () => {
+  const shape = cylinderShape('80L-300bar');
+
+  it.each([1, 3, 5, 8, 37, 160])('%s tüp: adet doğru, çakışma yok, oda duvarının dışında', (n) => {
+    const b = bankLayout(n, shape, 6, -5.3, 0);
+    expect(b.cylinders).toHaveLength(n);
+    for (const [x] of b.cylinders) expect(x + shape.d / 2).toBeLessThan(-5.3);
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < i; j++) {
+        const [a, c] = [b.cylinders[i], b.cylinders[j]];
+        expect(Math.hypot(a[0] - c[0], a[2] - c[2])).toBeGreaterThan(shape.d);
+      }
   });
 
-  it('sıfır ve negatif güvenli döner', () => {
-    expect(cylinderBankLayout(0)).toEqual([]);
-    expect(cylinderBankLayout(-2)).toEqual([]);
+  it('kolektörler tek parça ve yükselticiye bağlı; her sıra kendi kolektörünün altında', () => {
+    const b = bankLayout(60, shape, 6, -5.3, 0);
+    expect(b.rows.length).toBeGreaterThan(1);
+    expect(connected(b.pipes)).toBe(true);
+    expect(b.pipes.some((s) => onSeg([-5.3, b.manifoldY, 0], s))).toBe(true);
+    for (const [x, , z] of b.cylinders)
+      expect(b.pipes.some((s) => onSeg([x + b.manifoldDx, b.manifoldY, z], s))).toBe(true);
+  });
+
+  it('sıfır ve negatif güvenli, aşırı adet sınırlı', () => {
+    expect(bankLayout(0, shape, 6, -5, 0).pipes).toEqual([]);
+    expect(bankLayout(-2, shape, 6, -5, 0).cylinders).toEqual([]);
+    expect(bankLayout(1e6, shape, 6, -5, 0).cylinders).toHaveLength(MAX_DRAWN_CYLINDERS);
+  });
+
+  it('katalogdaki her tüpün kendi ölçüsü var', () => {
+    const fallback = cylinderShape('bilinmeyen');
+    const ids = [...cylinderData.halocarbon, ...cylinderData.inert, ...cylinderData.co2].map((c) => c.id);
+    for (const id of ids) expect(cylinderShape(id)).not.toBe(fallback);
+  });
+});
+
+describe('storeRoomLayout', () => {
+  const at = { w: 6, wallX: -5.2, floorY: 0, topY: 3 };
+
+  it.each([
+    ['40L', 3],
+    ['80L-300bar', 60],
+    ['CO2-LP', 3],
+    ['CO2-68L', 400],
+  ])('%s × %s: tüpler ve kolektör odanın içinde, önünde koridor var', (id, n) => {
+    const shape = cylinderShape(id);
+    const bank = bankLayout(n, shape, 6, -5.36, 0);
+    const r = storeRoomLayout(bank, at)!;
+    const halfX = (shape.tank ? shape.h : shape.d) / 2;
+    for (const [x, , z] of bank.cylinders) {
+      expect(x - halfX - r.x0).toBeGreaterThanOrEqual(STORE_AISLE - 1e-9);
+      expect(x + halfX).toBeLessThan(r.x1);
+      expect(Math.abs(z) + shape.d / 2).toBeLessThan(r.halfZ);
+    }
+    expect(bank.manifoldY).toBeLessThan(r.topY);
+    // kapı koridora açılır, tüplere çarpmaz
+    expect(r.door.x - r.door.w / 2).toBeGreaterThanOrEqual(r.x0);
+    expect(r.door.x + r.door.w / 2).toBeLessThanOrEqual(bank.minX + 1e-9);
+  });
+
+  it('dar farkta pano odasıyla hizalanır, geniş mahalde yalnız gereken kadar olur', () => {
+    const bank = bankLayout(12, cylinderShape('80L-300bar'), 6, -5.36, 0);
+    expect(storeRoomLayout(bank, at)!.halfZ).toBe(3);
+    expect(storeRoomLayout(bank, { ...at, w: 25 })!.halfZ).toBeLessThan(4);
+  });
+
+  it('tüp yoksa oda da yok', () => {
+    expect(storeRoomLayout(bankLayout(0, cylinderShape('40L'), 6, -5.36, 0), at)).toBeNull();
+  });
+});
+
+describe('roofLayout', () => {
+  it('mahya 8° eğimle yükselir; maket görünümünde yalnız sağ uç örtülür', () => {
+    const full = roofLayout(10, 6, 0.2, true);
+    expect(full.rise).toBeCloseTo(3.2 * Math.tan((8 * Math.PI) / 180), 6);
+    expect([full.x0, full.x1]).toEqual([-5.5, 5.5]);
+    const cut = roofLayout(10, 6, 0.2, false);
+    expect(cut.x1).toBe(full.x1);
+    expect(cut.x0).toBeGreaterThan(1);
+  });
+});
+
+describe('personnelLayout', () => {
+  const base = (l: number, w: number, h: number) => ({
+    l,
+    w,
+    h,
+    wallT: 0.2,
+    occupied: true,
+    roomBottom: 0,
+    groundY: -0.2,
+    doorX: doorLayout(l, h)?.x ?? null,
+    rows: panelRoomLayout(l, w, h).rows,
+    store: null,
+  });
+
+  it.each([
+    [10, 6, 3],
+    [20, 10, 4],
+    [40, 25, 6],
+    [4, 3, 2.6],
+  ])('%s×%s×%s: personel odada başlar, pano içinden geçmeden kapıdan çıkar', (l, w, h) => {
+    const s = base(l, w, h);
+    const people = personnelLayout(s);
+    expect(people.length).toBeGreaterThan(0);
+    const front = Math.max(...s.rows.map((r) => r.z)) + CABINET_D / 2;
+    for (const p of people) {
+      for (let t = 0; t <= 1; t += 0.02) {
+        const [x, , z] = alongPath(p.path, t).position;
+        expect(z).toBeGreaterThan(front + 0.3);
+        // duvar düzlemini yalnız kapı açıklığında geçer
+        if (z > w / 2 - 0.3 && z < w / 2 + 0.3) expect(Math.abs(x - s.doorX!)).toBeLessThan(0.3);
+      }
+      const end = alongPath(p.path, 1).position;
+      expect(end[2]).toBeGreaterThan(w / 2 + 1);
+      expect(end[1]).toBeCloseTo(-0.2, 9);
+    }
+  });
+
+  it('insansız veya çok küçük mahalde içeride kimse yoktur', () => {
+    expect(personnelLayout({ ...base(10, 6, 3), occupied: false })).toEqual([]);
+    expect(personnelLayout(base(10, 6, 1.5))).toEqual([]);
+  });
+
+  it('tüp odasındaki kişi koridorda durur ve tahliye yolu yoktur', () => {
+    const bank = bankLayout(3, cylinderShape('40L'), 6, -5.36, 0);
+    const store = storeRoomLayout(bank, { w: 6, wallX: -5.2, floorY: 0, topY: 3 })!;
+    const [p] = personnelLayout({ ...base(10, 6, 3), occupied: false, store });
+    expect(p.path).toHaveLength(1);
+    expect(p.path[0][0]).toBeGreaterThan(store.x0);
+    expect(p.path[0][0] + 0.3).toBeLessThan(bank.minX);
   });
 });
 
 describe('buildPipePlan (bağlantılı topoloji)', () => {
-  const mk = (on: boolean, ceilingY: number, nozzles: [number, number][], levels: number[]) => ({
-    on,
-    ceilingY,
-    nozzles,
-    levels,
+  const nozzles = nozzleLayout(10, 6, 9, 3);
+  const room = { on: true, ceilingY: 1.4, nozzles, levels: [1.2] };
+
+  it('bütün nozullar kolektöre kesintisiz bağlıdır', () => {
+    const under = { on: true, ceilingY: -1.6, nozzles, levels: [-1.8] };
+    const segs = buildPipePlan({ riserX: -5.3, manifoldY: 0, layers: [under, room] });
+    expect(connected(segs)).toBe(true);
+    expect(onSeg([-5.3, 0, 0], segs[0])).toBe(true);
+    for (const [x, z] of nozzles) for (const y of [1.2, -1.8]) expect(segs.some((s) => onSeg([x, y, z], s))).toBe(true);
   });
 
-  it('yükseltici tüm katman kotlarını kapsar (kopukluk yok)', () => {
+  it('çok sıralı nozulda iniş bütün kotlardan geçer', () => {
     const segs = buildPipePlan({
-      l: 10,
-      bankX: -8,
-      bankTopY: 1,
-      layers: [
-        mk(true, -1.0, [[-2, 0]], [-1.4]),
-        mk(
-          true,
-          2.0,
-          [
-            [-2, 0],
-            [2, 0],
-          ],
-          [1.6],
-        ),
-      ],
+      riserX: -8,
+      manifoldY: 0,
+      layers: [{ ...room, nozzles: [[0, 0]], levels: [0.5, 1.2] }],
     });
-    const riser = segs[0];
-    expect(riser.a[0]).toBe(-8);
-    expect(riser.a[1]).toBeLessThanOrEqual(-1.4);
-    expect(riser.b[1]).toBeGreaterThanOrEqual(2.0);
-    expect(riser.active).toBe(true);
+    for (const y of [0.5, 1.2]) expect(segs.some((s) => s.kind === 'drop' && onSeg([0, y, 0], s))).toBe(true);
   });
 
-  it('her nozul için iniş borusu üretilir', () => {
-    const nozzles: [number, number][] = [
-      [-2, 0],
-      [2, 0],
-    ];
-    const segs = buildPipePlan({
-      l: 10,
-      bankX: -8,
-      bankTopY: 1,
-      layers: [mk(true, 2.0, nozzles, [1.6])],
-    });
-    const drops = segs.filter((s) => Math.abs(s.a[1] - 1.6) < 1e-9 || Math.abs(s.b[1] - 1.6) < 1e-9);
-    expect(drops.length).toBeGreaterThanOrEqual(2);
+  it('korunmayan boşluğa hat çizilmez', () => {
+    expect(buildPipePlan({ riserX: -8, manifoldY: 0, layers: [{ ...room, on: false }] })).toEqual([]);
+    expect(buildPipePlan({ riserX: -8, manifoldY: 0, layers: [] })).toEqual([]);
+  });
+});
+
+describe('cameraPose', () => {
+  const dims = { l: 10, w: 6, total: 3, roomBottom: -1.5, roomH: 3, storeMinX: -6, storeHalfZ: 2, roofH: 0.6 };
+
+  it('büyük mahalde ve dar ekranda kamera uzaklaşır', () => {
+    const dist = (d: typeof dims, aspect: number) => {
+      const p = cameraPose('genel', d, aspect);
+      return Math.hypot(...p.position.map((v, i) => v - p.target[i]));
+    };
+    expect(dist({ ...dims, l: 40, w: 25, storeMinX: -22 }, 2)).toBeGreaterThan(2.5 * dist(dims, 2));
+    expect(dist(dims, 0.8)).toBeGreaterThan(dist(dims, 2));
   });
 
-  it('çok tier nozul için her kot ayrı iniş alır', () => {
-    const segs = buildPipePlan({
-      l: 10,
-      bankX: -8,
-      bankTopY: 1,
-      layers: [mk(true, 2.0, [[0, 0]], [0.5, 1.5])],
-    });
-    expect(segs.some((s) => s.b[1] === 0.5)).toBe(true);
-    expect(segs.some((s) => s.b[1] === 1.5)).toBe(true);
+  it('iç görünümde kamera odanın içindedir', () => {
+    for (const s of [0.2, 1, 5]) {
+      const [x, y, z] = cameraPose('ic', { ...dims, l: 10 * s, w: 6 * s }, 2).position;
+      expect(Math.abs(x)).toBeLessThan(5 * s);
+      expect(Math.abs(z)).toBeLessThan(3 * s);
+      expect(y).toBeGreaterThan(-1.5);
+      expect(y).toBeLessThan(1.5);
+    }
   });
 
-  it('boş katman listesinde plan boş döner', () => {
-    expect(buildPipePlan({ l: 10, bankX: -8, bankTopY: 1, layers: [] })).toEqual([]);
-  });
-
-  it('korumasız katmanın hatları pasif (gri) işaretlenir', () => {
-    const segs = buildPipePlan({
-      l: 10,
-      bankX: -8,
-      bankTopY: 1,
-      layers: [mk(false, -0.5, [[-2, 0]], [-0.9])],
-    });
-    expect(segs.slice(1).every((s) => !s.active)).toBe(true);
+  it('bütün görünümler sonlu değer verir', () => {
+    for (const v of ['genel', 'ic', 'ust', 'tup'] as const)
+      expect(cameraPose(v, dims, 2).position.every(Number.isFinite)).toBe(true);
   });
 });
 
@@ -198,16 +338,6 @@ describe('nozzleLayout / nozzleTiers / nozzleLevels', () => {
   });
 });
 
-describe('outerDims', () => {
-  it('duvarlar iç ölçülere dıştan eklenir', () => {
-    expect(outerDims(10, 6, 0.2)).toEqual({ l: 10.4, w: 6.4 });
-  });
-
-  it('negatif kalınlık sıfır sayılır', () => {
-    expect(outerDims(10, 6, -1)).toEqual({ l: 10, w: 6 });
-  });
-});
-
 describe('sectionPlane', () => {
   it('t=1 kesitsizdir (düzlem yapı dışında)', () => {
     expect(sectionPlane('x', 1, 10, 6)).toEqual({ normal: [-1, 0, 0], constant: 5 });
@@ -221,41 +351,5 @@ describe('sectionPlane', () => {
   it('t aralığı [-1,1] dışında kısılır', () => {
     expect(sectionPlane('x', 5, 10, 6).constant).toBe(5);
     expect(sectionPlane('x', -5, 10, 6).constant).toBe(-5);
-  });
-});
-
-describe('slabsForLayers', () => {
-  it('her katmanın tabanına plak verir (en alt: zemin plağı)', () => {
-    const r = slabsForLayers([-2, -1.5, 1.5], 0.2);
-    expect(r).toEqual([
-      { yTop: -2, th: 0.2 },
-      { yTop: -1.5, th: 0.2 },
-      { yTop: 1.5, th: 0.2 },
-    ]);
-  });
-
-  it('katmansız yığında plak yoktur', () => {
-    expect(slabsForLayers([], 0.2)).toEqual([]);
-  });
-});
-
-describe('roofGeometry', () => {
-  it('30° eğimde mahya ve panel boyu doğru hesaplanır', () => {
-    const g = roofGeometry(10, 6, 30, 0.5);
-    expect(g.rise).toBeCloseTo(Math.tan(Math.PI / 6) * 3, 5);
-    expect(g.slopeLen).toBeCloseTo(3.5 / Math.cos(Math.PI / 6), 5);
-    expect(g.panelLen).toBe(11);
-  });
-
-  it('varsayılan sabitleri kullanır', () => {
-    const g = roofGeometry(10, 6);
-    expect(g.rise).toBeCloseTo(Math.tan((ROOF_PITCH_DEG * Math.PI) / 180) * 3, 5);
-    expect(g.panelLen).toBe(10 + 2 * ROOF_OVERHANG);
-  });
-
-  it('sıfır eğimde mahya oluşmaz', () => {
-    const g = roofGeometry(10, 6, 0, 0.5);
-    expect(g.rise).toBe(0);
-    expect(g.slopeLen).toBeCloseTo(3.5, 5);
   });
 });
