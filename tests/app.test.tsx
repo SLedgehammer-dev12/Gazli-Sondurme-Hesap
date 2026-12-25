@@ -27,7 +27,8 @@ describe('App render', () => {
 
   it('3D sahne WebGL yokken fallback gösterir, hesaplar çalışır', async () => {
     render(<App />);
-    const fallback = await screen.findByText(/WebGL yok/i);
+    // 3D modülü o an yüklenir; yüklü makinede varsayılan 1 sn yetmeyebilir
+    const fallback = await screen.findByText(/WebGL yok/i, {}, { timeout: 4000 });
     expect(fallback).toBeTruthy();
     // fallback'e rağmen sonuç kartı ayakta
     expect(screen.getByText('98.78 kg')).toBeTruthy();

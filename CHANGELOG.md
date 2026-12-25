@@ -3,7 +3,7 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Yayınlanmadı]
+## [1.1.0] - 2026-12-25 (standart düzeltmeleri, insan güvenliği kontrolü ve 3D mahaller)
 
 ### ⚠️ Hesap sonuçlarını değiştiren düzeltmeler
 
