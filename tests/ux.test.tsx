@@ -3,10 +3,17 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import App from '../src/App';
 import { trText } from '../src/lib/format';
-import { initialInput, MAX_SCENARIOS, useStore } from '../src/store/useStore';
+import { emptyProject, initialInput, MAX_SCENARIOS, useStore } from '../src/store/useStore';
 
 beforeEach(() => {
-  useStore.setState({ input: { ...initialInput }, scenarios: [], discharged: false, notices: [], undo: null });
+  useStore.setState({
+    input: { ...initialInput },
+    scenarios: [],
+    project: emptyProject,
+    discharged: false,
+    notices: [],
+    undo: null,
+  });
 });
 
 const field = (name: RegExp) => screen.getByLabelText<HTMLInputElement>(name);
@@ -90,5 +97,23 @@ describe('sonuç ve yazdırma', () => {
     expect(screen.getByText('Gazlı Söndürme Hesap Raporu')).toBeTruthy();
     act(() => void window.dispatchEvent(new Event('afterprint')));
     expect(screen.queryByText('Gazlı Söndürme Hesap Raporu')).toBeNull();
+  });
+});
+
+describe('proje ve karşılaştırma', () => {
+  it('proje bilgisi rapora yazılır, senaryolar tabloda karşılaştırılır', () => {
+    render(<App />);
+    fireEvent.change(field(/Proje adı/), { target: { value: 'Trafo Merkezi' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Senaryoyu kaydet' }));
+    type(/Uzunluk L/, '17');
+    const rows = screen.getAllByRole('row').filter((r) => /Şu anki giriş|10×6×3m/.test(r.textContent ?? ''));
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringMatching(/167,92 kg.*4 × 40 L tüp/),
+      expect.stringMatching(/98,78 kg.*3 × 40 L tüp/),
+    ]);
+    act(() => void window.dispatchEvent(new Event('beforeprint')));
+    const report = document.querySelector('.report')!;
+    expect(report.textContent).toMatch(/Trafo Merkezi/);
+    expect(report.textContent).toMatch(/Senaryo karşılaştırması/);
   });
 });

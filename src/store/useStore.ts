@@ -10,6 +10,16 @@ export interface Scenario {
   input: CalcInput;
 }
 
+/** Rapor başlığı bilgisi; hesaba girmez. */
+export interface ProjectInfo {
+  name: string;
+  client: string;
+  preparedBy: string;
+  revision: string;
+}
+
+export const emptyProject: ProjectInfo = { name: '', client: '', preparedBy: '', revision: '' };
+
 /** Varsayılan form durumu – testlerde sıfırlama için dışa açık. */
 export const initialInput: CalcInput = {
   L: 10,
@@ -43,6 +53,8 @@ export const MAX_SCENARIOS = 6;
 interface State {
   input: CalcInput;
   scenarios: Scenario[];
+  project: ProjectInfo;
+  setProject: (p: Partial<ProjectInfo>) => void;
   discharged: boolean;
   /** Kayıtlı veride yapılan düzeltmeler (kullanıcıya gösterilir, saklanmaz). */
   notices: string[];
@@ -63,11 +75,22 @@ interface State {
   gasDef: () => GasDef;
 }
 
+/** Tarayıcıda saklanan bölüm. */
+type Saved = Pick<State, 'input' | 'scenarios' | 'project'>;
+
+function sanitizeProject(raw: unknown): ProjectInfo {
+  const r = (raw ?? {}) as Record<string, unknown>;
+  const text = (key: keyof ProjectInfo) => (typeof r[key] === 'string' ? r[key].slice(0, 120) : '');
+  return { name: text('name'), client: text('client'), preparedBy: text('preparedBy'), revision: text('revision') };
+}
+
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
       input: { ...initialInput },
       scenarios: [],
+      project: emptyProject,
+      setProject: (p) => set((s) => ({ project: { ...s.project, ...p } })),
       discharged: false,
       notices: [],
       formVersion: 0,
@@ -162,12 +185,18 @@ export const useStore = create<State>()(
       name: 'gazli-sondurme-hesap-v1',
       version: 1,
       // Sürüm 0 kayıtları da merge içinde doğrulanır; alan yapısı aynıdır.
-      migrate: (persisted) => persisted as Pick<State, 'input' | 'scenarios'>,
-      partialize: (s) => ({ input: s.input, scenarios: s.scenarios }),
+      migrate: (persisted) => persisted as Saved,
+      partialize: (s): Saved => ({ input: s.input, scenarios: s.scenarios, project: s.project }),
       merge: (persisted, current) => {
-        const p = (persisted ?? {}) as Partial<Pick<State, 'input' | 'scenarios'>>;
+        const p = (persisted ?? {}) as Partial<Saved>;
         const { input, warnings } = sanitizeInput(p.input ?? {}, initialInput);
-        return { ...current, input, notices: warnings, scenarios: Array.isArray(p.scenarios) ? p.scenarios : [] };
+        return {
+          ...current,
+          input,
+          notices: warnings,
+          scenarios: Array.isArray(p.scenarios) ? p.scenarios : [],
+          project: sanitizeProject(p.project),
+        };
       },
     },
   ),

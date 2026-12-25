@@ -9,9 +9,13 @@ import {
 } from '../lib/calc';
 import { co2MaterialList } from '../data/validate';
 import { formatDecimal as nf } from '../lib/parse';
+import type { ProjectInfo, Scenario } from '../store/useStore';
+import { ResultCells, ResultHeadCells } from './ScenarioTable';
 import { APP_VERSION } from '../lib/version';
 
 export interface ReportViewProps {
+  project?: ProjectInfo;
+  scenarios?: Scenario[];
   input: CalcInput;
   gas: GasDef;
   standardLabel: string;
@@ -81,6 +85,16 @@ export default function ReportView(props: ReportViewProps) {
     rows.push(['Kapatılamayan havalandırma', `${nf(input.ventAirflowM3Min!)} m³/dk`]);
   }
 
+  const { project, scenarios = [] } = props;
+  const projectRows = (
+    [
+      ['Proje', project?.name],
+      ['Müşteri / tesis', project?.client],
+      ['Hazırlayan', project?.preparedBy],
+      ['Revizyon', project?.revision],
+    ] as const
+  ).filter(([, v]) => v);
+
   return (
     <div className="report">
       <header className="report-head">
@@ -89,6 +103,19 @@ export default function ReportView(props: ReportViewProps) {
           Toplam taşkın (total flooding) ön hesabı · v{APP_VERSION} · {generatedAt}
         </p>
       </header>
+
+      {projectRows.length > 0 && (
+        <table className="report-table report-project">
+          <tbody>
+            {projectRows.map(([k, v]) => (
+              <tr key={k}>
+                <th>{k}</th>
+                <td>{v}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
 
       <section>
         <h2>1 · Girdiler</h2>
@@ -220,6 +247,32 @@ export default function ReportView(props: ReportViewProps) {
           ))}
         </ul>
       </section>
+
+      {scenarios.length > 0 && (
+        <section>
+          <h2>Senaryo karşılaştırması</h2>
+          <table className="report-table report-compare">
+            <thead>
+              <tr>
+                <th>Senaryo</th>
+                <ResultHeadCells />
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th>Bu rapordaki hesap</th>
+                <ResultCells input={input} />
+              </tr>
+              {scenarios.map((s) => (
+                <tr key={s.id}>
+                  <th>{s.label}</th>
+                  <ResultCells input={s.input} />
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
 
       <footer className="report-foot">
         <p>

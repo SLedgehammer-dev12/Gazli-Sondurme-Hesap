@@ -4,11 +4,12 @@ import CylinderCard from './components/CylinderCard';
 import { AppErrorBoundary } from './components/ErrorBoundaries';
 import GasCard, { gasRef, STANDARDS } from './components/GasCard';
 import { FormValidityContext } from './components/NumberField';
+import ProjectCard from './components/ProjectCard';
 import ReportView from './components/ReportView';
 import ResultDetails, { calcSteps } from './components/ResultDetails';
 import ResultSummary from './components/ResultSummary';
 import RoomCard from './components/RoomCard';
-import ScenarioCard from './components/ScenarioTable';
+import ScenarioTable from './components/ScenarioTable';
 import ScenePanel from './components/ScenePanel';
 import Tabs from './components/Tabs';
 import Toast from './components/Toast';
@@ -78,6 +79,8 @@ function AppInner() {
     formVersion,
     reset,
     scenarios,
+    project,
+    setProject,
     addScenario,
     removeScenario,
     loadScenario,
@@ -174,6 +177,7 @@ function AppInner() {
               <a href="#sec5">5 3D</a>
             </nav>
 
+            <ProjectCard project={project} setProject={setProject} />
             <GasCard input={input} gas={ev.gas} set={set} setStandard={setStandard} />
             <RoomCard input={input} gas={ev.gas} set={set} />
             <CylinderCard ev={ev} set={set} />
@@ -224,23 +228,12 @@ function AppInner() {
                     id: 'senaryo',
                     label: `Senaryolar${scenarios.length > 0 ? ` (${scenarios.length})` : ''}`,
                     content: (
-                      <>
-                        {scenarios.length === 0 && (
-                          <p className="muted">
-                            Henüz kayıt yok. Farklı gaz, standart veya ölçü deneyip “Senaryoyu kaydet”e basın.
-                          </p>
-                        )}
-                        <div className="scenarios">
-                          {scenarios.map((s) => (
-                            <ScenarioCard
-                              key={s.id}
-                              s={s}
-                              onRemove={() => removeScenario(s.id)}
-                              onLoad={() => loadScenario(s.id)}
-                            />
-                          ))}
-                        </div>
-                      </>
+                      <ScenarioTable
+                        current={shown ? input : null}
+                        scenarios={scenarios}
+                        onLoad={loadScenario}
+                        onRemove={removeScenario}
+                      />
                     ),
                   },
                 ]}
@@ -286,6 +279,8 @@ function AppInner() {
       {printing &&
         (shown ? (
           <ReportView
+            project={project}
+            scenarios={scenarios}
             input={input}
             gas={shown.gas}
             standardLabel={STANDARDS.find((s) => s.id === input.standard)?.title ?? input.standard}

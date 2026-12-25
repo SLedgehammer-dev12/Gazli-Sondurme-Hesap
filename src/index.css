@@ -293,20 +293,73 @@ button.small {
   text-align: center;
   color: var(--muted);
 }
-.scenarios {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+.tablewrap {
+  overflow-x: auto;
 }
-.scenario {
-  background: #0b1428;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px;
+.compare {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.compare th,
+.compare td {
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.compare th[scope='row'] {
+  min-width: 180px;
+  font-weight: 400;
+}
+.compare th small {
+  display: block;
+  color: var(--muted);
+}
+.compare td {
+  white-space: nowrap;
+}
+.compare td[colspan] {
+  white-space: normal;
+}
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--good);
+  border-radius: 999px;
+}
+.chip.uyari {
+  border-color: var(--warn);
+}
+.chip.risk {
+  border-color: #f87171;
+}
+.report .chip {
+  padding: 0;
+  border: 0;
+}
+.rowactions {
   display: flex;
-  flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+}
+.project summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.project summary span {
+  font-weight: 400;
+}
+.project[open] summary {
+  margin-bottom: 12px;
+}
+.report-compare th {
+  width: auto;
+}
+.report-project {
+  margin-top: 12px;
+}
+.report li,
+.report tr {
+  break-inside: avoid;
 }
 footer {
   margin-top: 16px;
