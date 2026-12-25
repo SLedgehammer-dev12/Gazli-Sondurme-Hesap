@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-25 (tehlike sınıfları, tutma süresi ve mevzuat bilgisi)
+
+**Bu sürüm bazı hesap sonuçlarını değiştirir.** Eski projeler yeniden açıldığında aşağıdaki iki durum kontrol edilmelidir.
+
+### Sonucu değiştiren düzeltmeler
+
+- EN 15004 ve ISO 14520: rakım nedeniyle gaz miktarı artık yalnızca basınç farkı %11'i aşınca (yaklaşık 1000 m)
+  düzeltilir (ISO 14520-1 §7.8, EN 15004-1 §7.7). Önceki sürümler daha alçakta da gazı azaltıyordu.
+- NFPA 2001 C sınıfı: 480 V üstünde enerjili kalan ekipman işaretlenirse tablo değeri kullanılmaz, tehlike analiziyle
+  belirlenen değer istenir (§7.2.2.4.2).
+
+### Tehlike sınıfları
+
+- B sınıfında yakıt seçilir; metanol, etanol gibi heptandan fazla gaz isteyen yakıtlarda yüksek değer kullanılır.
+- Yanıcı gaz veya patlama riski için inertleme sınıfı eklendi (NFPA 2001, EN 15004, ISO 14520).
+- EN ve ISO yüksek risk A sınıfının koşulları açıklandı. Standardın kendi tablosundan gelmeyen değerler doğrulanmadı
+  olarak işaretlenir.
+
+### Yeni hesaplar
+
+- Tutma süresi ve izin verilen kaçak alanı (ISO 14520-1:2023 Ek E).
+- CO₂ için basınç tahliye alanı (NFPA 12 §5.6.2.2).
+- Gazların küresel ısınma etkisi ve sızıntı kontrol aralığı.
+- Projedeki bütün mahaller Excel'de açılan tablo (.csv) olarak indirilir.
+
 ## [1.2.0] - 2026-12-25 (kullanım kolaylığı, proje dosyası ve birden çok mahal)
 
 Hesap formülleri ve standart değerleri değişmedi.

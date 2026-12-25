@@ -33,7 +33,7 @@ export function minHoldTimeMin(hazard: HazardClass): number {
 export function dischargeTimeS(category: GasCategory, hazard: HazardClass): number {
   if (category === 'halocarbon') return DISCHARGE_TIME_HALOCARBON_S;
   if (category === 'co2') return isCo2Deep(hazard) ? DISCHARGE_TIME_CO2_DEEP_S : DISCHARGE_TIME_CO2_SURFACE_S;
-  return hazard === 'B' ? DISCHARGE_TIME_INERT_B_S : DISCHARGE_TIME_INERT_A_S;
+  return hazard === 'B' || hazard === 'B-inert' ? DISCHARGE_TIME_INERT_B_S : DISCHARGE_TIME_INERT_A_S;
 }
 
 /**
@@ -210,6 +210,15 @@ export function ventAreaM2(
   }
   const agentVolume = vNet * (designC / (100 - designC));
   return Math.round((agentVolume / dischargeTimeSec / maxVelocity) * 1000) / 1000;
+}
+
+/**
+ * NFPA 12 §5.6.2.2 – serbest tahliye alanı (m²): X[mm²] = 239·Q/√P.
+ * @param rateKgMin CO₂ debisi (kg/dk)
+ * @param strengthPa mahalin izin verilen basıncı (Pa)
+ */
+export function co2VentAreaM2(rateKgMin: number, strengthPa: number): number {
+  return (239 * rateKgMin) / Math.sqrt(strengthPa / 1000) / 1e6;
 }
 
 export interface Advisory {

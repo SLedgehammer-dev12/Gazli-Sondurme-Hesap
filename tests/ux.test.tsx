@@ -193,3 +193,57 @@ describe('proje dosyası', () => {
     expect(r.warnings).toHaveLength(4);
   });
 });
+
+describe('yakıt, tutma süresi ve mevzuat alanları', () => {
+  const select = (name: RegExp, value: string) =>
+    fireEvent.change(screen.getByLabelText<HTMLSelectElement>(name), { target: { value } });
+
+  it('inertlemede yakıt seçilince sonuç gelir, sınıf değişince yakıt sıfırlanır', () => {
+    render(<App />);
+    select(/Tehlike sınıfı/, 'B-inert');
+    expect(screen.getByRole('alert').textContent).toMatch(/Yanıcı maddeyi seçin/);
+    fireEvent.change(screen.getByRole('combobox', { name: /^Yanıcı madde/ }), { target: { value: 'propan' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(useStore.getState().input.fuel).toBe('propan');
+    select(/Tehlike sınıfı/, 'A-yuzey');
+    expect(useStore.getState().input.fuel).toBeUndefined();
+  });
+
+  it('480 V kutusu C değerini ister', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /480 V/ }));
+    expect(screen.getByRole('alert').textContent).toMatch(/480 V/);
+  });
+
+  it('yetersiz tutma süresi sonuç kartında görünür', () => {
+    render(<App />);
+    type(/Korunan en yüksek nokta/, '2,2');
+    expect(screen.getByText(/izin verilen eşdeğer kaçak alanı en çok/)).toBeTruthy();
+    type(/Ölçülen eşdeğer kaçak/, '5000');
+    expect(screen.getAllByText(/Tahmini tutma süresi/).length).toBeGreaterThan(1);
+    expect(screen.getByText(/Sızıntı kontrolü en geç 6 ayda bir/)).toBeTruthy();
+  });
+
+  it('dosyadaki bozuk yeni alanlar temizlenir', () => {
+    const bad = {
+      ...initialInput,
+      hazard: 'B',
+      fuel: 'yok-boyle',
+      airMixing: 'x',
+      leakAreaCm2: null,
+      enclosurePa: 'a',
+    };
+    const file = JSON.stringify({
+      format: 'gazli-sondurme-proje',
+      version: 1,
+      rooms: [{ id: 1, name: 'M', input: bad }],
+      activeRoom: 1,
+    });
+    const parsed = parseProject(file, initialInput);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.data.rooms[0].input).toMatchObject({ fuel: 'diger' });
+    expect(parsed.data.rooms[0].input.airMixing).toBeUndefined();
+    expect(parsed.data.rooms[0].input.enclosurePa).toBeUndefined();
+    expect(parsed.warnings.join()).toMatch(/yakıt.*tanınmadı/);
+  });
+});

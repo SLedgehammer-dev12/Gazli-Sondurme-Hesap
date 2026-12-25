@@ -18,24 +18,32 @@
   {
     "id": "B",
     "standard": "NFPA2001",
-    "label": "B – Yanıcı sıvı ve gaz",
-    "desc": "Yanıcı/parlayıcı sıvılar, gresler, solventler ve yanıcı gazlar (NFPA 2001 §3.3.5)",
-    "method": "MEC §7.2.2.2.1 cup-burner, tasarım = MEC × 1.3",
+    "label": "B – Yanıcı sıvı",
+    "desc": "Yanıcı/parlayıcı sıvılar, gresler, solventler (NFPA 2001 §3.3.5). Değer heptan içindir; başka yakıtı aşağıdan seçin",
+    "method": "Yakıta özel MEC (§7.2.2.2.1) × 1.3 (§7.2.2.2.3)",
     "safetyFactor": 1.3
   },
   {
     "id": "C-elektrik",
     "standard": "NFPA2001",
     "label": "C – Enerjili elektrik",
-    "desc": "Enerjili elektrik teçhizatı yangınları (NFPA 2001 §3.3.6; kontrol odası §3.3.9)",
+    "desc": "Enerjili elektrik teçhizatı (NFPA 2001 §3.3.6). 480 V üstünde enerjili kalan ekipmanda ayrı analiz gerekir (§7.2.2.4.2)",
     "method": "A sınıfı min. söndürme konsantrasyonu × 1.35 (§7.2.2.4.1)",
     "safetyFactor": 1.35
+  },
+  {
+    "id": "B-inert",
+    "standard": "NFPA2001",
+    "label": "Yanıcı gaz veya patlama riski – inertleme",
+    "desc": "Söndürme sonrası yeniden parlama veya patlama olabilecek yanıcı gaz ve uçucu sıvılar (NFPA 2001 §7.2.3)",
+    "method": "İnertleme konsantrasyonu × 1.1",
+    "safetyFactor": 1.1
   },
   {
     "id": "A-yuzey",
     "standard": "EN15004",
     "label": "A – Yüzey yangını",
-    "desc": "EN 2 A sınıfı katı yanıcılar – yüzey yangınları",
+    "desc": "Adi A sınıfı katı yanıcılar, yüzey yangını (EN 15004-1 §7.5.1.3). Yüksek risk koşullarından biri varsa veya emin değilseniz A – Yüksek risk seçin",
     "method": "Ek C testleri (ahşap kafes + polimer levha) × güvenlik faktörü 1.3 (§7.5.1.3)",
     "safetyFactor": 1.3
   },
@@ -43,7 +51,7 @@
     "id": "A-derin",
     "standard": "EN15004",
     "label": "A – Derin/köz yangını",
-    "desc": "Közlü yangınlar – bazı gazlarda kısıtlıdır, üretici onayı gerekir",
+    "desc": "Standartta tasarım değeri verilen ayrı bir sınıf değildir; değer test veya üretici verisiyle belirlenir",
     "method": "Standart değer vermez – test veya üretici verisi gerekir",
     "safetyFactor": 1.0
   },
@@ -51,7 +59,7 @@
     "id": "B",
     "standard": "EN15004",
     "label": "B – Yanıcı sıvı",
-    "desc": "EN 2 B sınıfı yanıcı sıvılar (referans yakıt: heptan)",
+    "desc": "Yanıcı sıvılar (EN 15004-1 §7.5.1.2). Değer heptan içindir; başka yakıtı aşağıdan seçin",
     "method": "Ek B cup-burner (heptan)",
     "safetyFactor": 1.3
   },
@@ -59,15 +67,23 @@
     "id": "A-yuksek",
     "standard": "EN15004",
     "label": "A – Yüksek risk",
-    "desc": "Yoğun kablo yükü, pano, veri merkezi, UPS hacimleri (NFPA Class C karşılığı)",
+    "desc": "100 mm üstü kablo demeti, kesitin %20'sinden dolu kablo tavası, 250 mm'den yakın tava sıraları veya söndürme sırasında 5 kW üstü enerjili ekipman (EN 15004-1 §7.5.1.3)",
     "method": "EN 15004-1 §7.5.1.3: yüzey A ile 0.95 × B tasarım değerinin büyüğü",
     "safetyFactor": 1.3
+  },
+  {
+    "id": "B-inert",
+    "standard": "EN15004",
+    "label": "Yanıcı gaz veya patlama riski – inertleme",
+    "desc": "Söndürme sonrası yeniden parlama veya patlama olabilecek yanıcı gaz ve uçucu sıvılar (EN 15004-1 §7.5.2)",
+    "method": "İnertleme konsantrasyonu × 1.1",
+    "safetyFactor": 1.1
   },
   {
     "id": "A-yuzey",
     "standard": "ISO14520",
     "label": "A – Yüzey yangını",
-    "desc": "Adi A sınıfı katı yanıcılar – yüzey yangınları (ISO 14520-1 §7.6)",
+    "desc": "Adi A sınıfı katı yanıcılar, yüzey yangını (ISO 14520-1 §7.6.1.3). Yüksek risk koşullarından biri varsa veya emin değilseniz A – Yüksek risk seçin",
     "method": "Ek C testleri (ahşap kafes + polimer levha) × güvenlik faktörü 1.3 (§7.6.1.3)",
     "safetyFactor": 1.3
   },
@@ -75,7 +91,7 @@
     "id": "A-derin",
     "standard": "ISO14520",
     "label": "A – Derin/köz yangını",
-    "desc": "Közlü yangınlar – bazı gazlarda kısıtlıdır, üretici onayı gerekir (ISO 14520-1 §7.6)",
+    "desc": "Standartta tasarım değeri verilen ayrı bir sınıf değildir; değer test veya üretici verisiyle belirlenir",
     "method": "Standart değer vermez – test veya üretici verisi gerekir",
     "safetyFactor": 1.0
   },
@@ -83,7 +99,7 @@
     "id": "B",
     "standard": "ISO14520",
     "label": "B – Yanıcı sıvı",
-    "desc": "Yanıcı sıvılar (referans yakıt: heptan, ISO 14520-1 Ek B)",
+    "desc": "Yanıcı sıvılar (ISO 14520-1 §7.6.1.2). Değer heptan içindir; başka yakıtı aşağıdan seçin",
     "method": "Ek B cup-burner (heptan); heptan dışı yakıtlar Ek I",
     "safetyFactor": 1.3
   },
@@ -91,9 +107,17 @@
     "id": "A-yuksek",
     "standard": "ISO14520",
     "label": "A – Yüksek risk",
-    "desc": "Yoğun kablo yükü, pano, veri merkezi, UPS hacimleri (ISO 14520-1 §7.6.1.3)",
-    "method": "§7.6.1.3: yüzey A ile 0.95 × B tasarım değerinin büyüğü",
+    "desc": "100 mm üstü kablo demeti, kesitin %20'sinden dolu kablo tavası, 250 mm'den yakın tava sıraları veya söndürme sırasında 5 kW üstü enerjili ekipman (ISO 14520-1 §7.6.1.3)",
+    "method": "ISO 14520-1 §7.6.1.3: yüzey A ile 0.95 × B tasarım değerinin büyüğü",
     "safetyFactor": 1.3
+  },
+  {
+    "id": "B-inert",
+    "standard": "ISO14520",
+    "label": "Yanıcı gaz veya patlama riski – inertleme",
+    "desc": "Söndürme sonrası yeniden parlama veya patlama olabilecek yanıcı gaz ve uçucu sıvılar (ISO 14520-1 §7.6.2)",
+    "method": "İnertleme konsantrasyonu × 1.1",
+    "safetyFactor": 1.1
   },
   {
     "id": "Surface",

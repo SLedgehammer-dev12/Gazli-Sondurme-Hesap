@@ -1,6 +1,7 @@
 import type { CalcInput } from '../lib/calc';
 import { verdict, type Evaluation } from '../lib/evaluate';
 import { formatDecimal } from '../lib/parse';
+import { holdTimeFails, holdTimeText } from './ResultDetails';
 
 export interface FieldProblem {
   id: string;
@@ -108,6 +109,11 @@ export default function ResultSummary({ input, ev, problems, canSave, maxScenari
           <li key={i}>{m}</li>
         ))}
       </ul>
+      {holdTimeFails(result) && (
+        <p className="safety risk" style={{ marginTop: 10 }}>
+          {holdTimeText(result)}
+        </p>
+      )}
       {!canSave && (
         <p className="fieldwarn">
           {maxScenarios} senaryo sınırına ulaşıldı. Yenisini kaydetmek için Senaryolar sekmesinden birini silin.

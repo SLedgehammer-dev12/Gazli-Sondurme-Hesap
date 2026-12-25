@@ -23,6 +23,7 @@ const KIND_OF_HAZARD: Record<string, RoomKind> = {
   'A-derin': 'arsiv',
   'A-yuksek': 'veri',
   B: 'sivi',
+  'B-inert': 'sivi',
   'C-elektrik': 'pano',
   Surface: 'sivi',
   Deep: 'pano',

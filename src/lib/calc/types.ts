@@ -79,6 +79,10 @@ export interface GasDef {
   mecNfpa?: Record<string, number>;
   source: string;
   sourceNfpa?: string;
+  /** 100 yıllık küresel ısınma değeri – NFPA 2001:2022 Tablo A.4.6 (FK-5-1-12'de "<1" yerine 1). */
+  gwp: number;
+  /** Ozon tüketme değeri – aynı tablo; yoksa 0. */
+  odp?: number;
 }
 
 export interface RoomInput {
@@ -123,6 +127,20 @@ export interface CalcInput extends RoomInput {
   customC?: number; // manuel override (%)
   /** NFPA 2001 §7.2.2.1.2 – otomatik algılamalı mı, yalnız elle mi (varsayılan: auto). */
   actuation?: 'auto' | 'manual';
+  /** B ve inertleme sınıfında yakıt (fuels.json); B'de yoksa heptan, 'diger' = tabloda yok. */
+  fuel?: string;
+  /** NFPA 2001 §7.2.2.4.2 – 480 V üstünde olup boşalma sonrasında da enerjili kalan ekipman var. */
+  energizedAbove480V?: boolean;
+  /** Kapı fanı testinde ölçülen eşdeğer kaçak alanı E_A (cm², 10 Pa). */
+  leakAreaCm2?: number;
+  /** Kapı fanı testindeki akış üssü n (0.5–1). */
+  leakExponent?: number;
+  /** Korunan en yüksek noktanın mahal tabanından yüksekliği (m). */
+  protectedHeightM?: number;
+  /** Tutma süresince havayı karıştıran cihaz çalışıyor mu? Yoksa bilinmiyor. */
+  airMixing?: 'evet' | 'hayir';
+  /** Mahalin dayanabileceği basınç (Pa) – NFPA 12 §5.6.2 tahliye alanı. */
+  enclosurePa?: number;
   /** NFPA 12 Tablo 5.3.2.2 malzemesi (yalnız CO₂ yüzey yangını); yoksa %34. */
   co2Material?: string;
   /** NFPA 12 §5.3.5.1 – kapatılamayan açıklık alanı (m², akış katsayısı dahil). */
@@ -153,7 +171,24 @@ export interface AchievedConcentration {
   atMaxTemp: number;
 }
 
+/** Tutma süresi tahmini – ISO 14520-1:2023 Ek E. */
+export interface HoldTimeResult {
+  /** Ölçülen kaçakla süre (dk); kaçak girilmediyse null. */
+  minutes: number | null;
+  /** Hedef süre için izin verilen en büyük eşdeğer kaçak alanı (cm²). */
+  maxLeakAreaCm2: number;
+  targetMin: number;
+  /** Süreyi belirleyen model */
+  model: 'arayuz' | 'karisim';
+  /** Süre sonunda korunan yükseklikte kalması gereken konsantrasyon (%) */
+  minC: number;
+}
+
 export interface CalcResult {
+  /** Korunan yükseklik girilmediyse veya gaz CO₂ ise yok. */
+  holdTime?: HoldTimeResult;
+  /** Tahliye alanı NFPA 12 §5.6.2.2 ile hesaplandı (yoksa şematik). */
+  ventByStandard?: boolean;
   /** CO₂'de yok (tasarım değeri zaten ölümcül). */
   achieved?: AchievedConcentration;
   vNet: number;

@@ -1,4 +1,4 @@
-import type { RoomInput } from './types';
+import type { RoomInput, StandardId } from './types';
 
 /** Net hacim: ana mahal + korumalı boşluklar − geçirimsiz hacimler (negatif olamaz) */
 export function netVolume(r: RoomInput): number {
@@ -27,11 +27,21 @@ export function volumeBreakdown(r: RoomInput): { room: number; floor: number; ce
  * h, [0, 5000] m aralığına kısılır.
  */
 export const MAX_ALTITUDE_M = 5000;
-/** İrtifa düzeltmesi %11'den büyük sapmada uygulanır (≈1000 m, ISO 14520-1 §7.8). */
+/** EN/ISO: miktar yalnız %11'i aşan basınç farkında (≈1000 m) düzeltilir (ISO 14520-1 §7.8, EN 15004-1 §7.7). */
 export const ALTITUDE_CORRECTION_THRESHOLD_M = 1000;
 export function altitudeFactor(altitudeM: number): number {
   const h = Math.min(MAX_ALTITUDE_M, Math.max(0, altitudeM));
   return Math.pow(1 - 2.25577e-5 * h, 5.25588);
+}
+
+/**
+ * Gaz miktarına uygulanan irtifa katsayısı. EN/ISO eşiğin altında azaltmaya izin vermez.
+ * NFPA 2001 A.7.3.3.3 her basınçta düzeltmeye izin verir. Ulaşılan konsantrasyon ise
+ * her zaman gerçek basınçla (`altitudeFactor`) hesaplanır.
+ */
+export function quantityAltitudeFactor(standard: StandardId, altitudeM: number): number {
+  if (standard !== 'NFPA2001' && altitudeM < ALTITUDE_CORRECTION_THRESHOLD_M) return 1;
+  return altitudeFactor(altitudeM);
 }
 
 /** Tasarım sıcaklığı sınırları (°C) – standart uygulama aralığı. */

@@ -1,4 +1,4 @@
-import { hazardLabel } from '../lib/calc';
+import { hazardText } from '../lib/calc';
 import { evaluate } from '../lib/evaluate';
 import { formatDecimal } from '../lib/parse';
 import type { Room } from '../store/useStore';
@@ -60,7 +60,7 @@ export default function ProjectSummary({ rooms, onSelect }: { rooms: Room[]; onS
                     r.name || 'Adsız mahal'
                   )}
                   <small>
-                    {r.input.gasId}, {hazardLabel(r.input.standard, r.input.hazard)}
+                    {r.input.gasId}, {hazardText(r.input)}
                   </small>
                 </th>
                 <ResultCells input={r.input} />

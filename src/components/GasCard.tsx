@@ -2,8 +2,11 @@ import { co2MaterialList, gasList } from '../data/validate';
 import {
   designTrace,
   designValue,
+  fuelOptions,
   gasesForStandard,
   hazardsForStandard,
+  INERTING,
+  OTHER_FUEL,
   type CalcInput,
   type GasDef,
   type StandardId,
@@ -51,9 +54,13 @@ export default function GasCard({ input, gas, set, setStandard }: Props) {
   const trace = traceRaw === null ? null : trText(traceRaw);
   /** Seçeneklerde gösterilen otomatik C; derin A sınıfında standart değer yoktur. */
   const hazardC = (hazard: string) => {
-    const c = designValue({ ...input, hazard }, gas)?.c;
+    if (hazard === INERTING) return 'C yakıta göre';
+    const c = designValue({ ...input, hazard, fuel: undefined, energizedAbove480V: undefined }, gas)?.c;
     return c == null ? 'C test/üretici verisiyle' : `C %${formatDecimal(c)}`;
   };
+
+  const inerting = input.hazard === INERTING;
+  const fuels = fuelOptions(gas, input.standard, input.hazard);
 
   return (
     <section id="sec1" className="card">
@@ -94,11 +101,45 @@ export default function GasCard({ input, gas, set, setStandard }: Props) {
       )}
       {(input.standard === 'EN15004' || input.standard === 'ISO14520') && (
         <p className="muted">
-          Not: EN 2 / ISO sınıflandırmasına göre C sınıfı yanıcı <b>gaz</b> yangınlarıdır; gazlı toplam taşkın bu sınıf
-          için standart kapsamda değildir. Elektrik mahallerinde A-yüzey; yoğun kablo demeti/tavası veya 5 kW üstü
-          enerjili ekipman varsa A – Yüksek risk seçin (
-          {input.standard === 'EN15004' ? 'EN 15004-1 §7.5.1.3' : 'ISO 14520-1 §7.6.1.3'}).
+          Not: EN 2 ve ISO sınıflandırmasında C sınıfı elektrik değil yanıcı <b>gaz</b> yangınıdır; bunun için “Yanıcı
+          gaz veya patlama riski” seçin. Elektrik mahallerinde A – Yüksek risk koşullarını kontrol edin.
         </p>
+      )}
+      {(input.hazard === 'B' || inerting) && (
+        <label className="field">
+          <span>Yanıcı madde</span>
+          <select
+            value={input.fuel ?? ''}
+            onChange={(e) => set({ fuel: e.target.value || undefined, customC: undefined })}
+          >
+            <option value="">{inerting ? 'Seçin' : 'Heptan (standardın referans yakıtı)'}</option>
+            {fuels.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label} — %{formatDecimal(f.designC)}
+              </option>
+            ))}
+            {input.fuel !== undefined && input.fuel !== OTHER_FUEL && !fuels.some((f) => f.id === input.fuel) && (
+              <option value={input.fuel}>Bu gazda değeri olmayan yakıt</option>
+            )}
+            <option value={OTHER_FUEL}>Listede yok, C değerini gireceğim</option>
+          </select>
+          <small>Birden çok yakıt varsa en yüksek değeri vereni seçin.</small>
+        </label>
+      )}
+      {inerting && (
+        <p className="warnbox">
+          Yanan gaz kaçağını, gaz akışını kesmeden söndürmek patlamaya yol açabilir. Önce gaz beslemesi kesilmelidir.
+        </p>
+      )}
+      {input.standard === 'NFPA2001' && input.hazard === 'C-elektrik' && (
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={input.energizedAbove480V ?? false}
+            onChange={(e) => set({ energizedAbove480V: e.target.checked || undefined, customC: undefined })}
+          />
+          480 V üstünde olup boşalma sonrasında da enerjili kalan ekipman var
+        </label>
       )}
       <label className="field">
         <span>
@@ -146,8 +187,9 @@ export default function GasCard({ input, gas, set, setStandard }: Props) {
       )}
       {design && !design.verified && input.customC === undefined && design.c !== null && (
         <p className="warnbox">
-          <b>DOĞRULANMADI:</b> Bu gaz ve tehlike sınıfı için standartta tablo değeri yok. UL/FM listeleme veya üretici
-          verisiyle doğrulamadan projede kullanmayın.
+          <b>DOĞRULANMADI:</b> Bu gaz ve tehlike sınıfı için seçili standartta tablo değeri yok.
+          {design.source && ` Değer ${design.source} kaynağından alındı.`} UL/FM listeleme veya üretici verisiyle
+          doğrulamadan projede kullanmayın.
         </p>
       )}
       <NumberField
@@ -155,7 +197,7 @@ export default function GasCard({ input, gas, set, setStandard }: Props) {
         value={input.customC ?? tableC ?? NaN}
         hint={
           tableC === null
-            ? 'Standart otomatik değer vermez; test veya üretici verisindeki C değerini girin'
+            ? (design?.missing ?? 'Test veya üretici verisindeki C değerini girin')
             : 'Boş bırakılırsa tablo değeri kullanılır; yazılan değer tablonun yerine geçer'
         }
         onChange={(v) => set({ customC: v })}
