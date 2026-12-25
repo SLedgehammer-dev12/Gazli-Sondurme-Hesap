@@ -93,6 +93,7 @@ export default function NumberField(props: {
     <label className="field">
       <span>{label}</span>
       <input
+        id={id}
         type="text"
         inputMode="decimal"
         value={text}

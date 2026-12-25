@@ -1,0 +1,193 @@
+import {
+  MAX_ALTITUDE_M,
+  MAX_TEMP_C,
+  MIN_TEMP_C,
+  minHoldTimeMin,
+  volumeBreakdown,
+  type CalcInput,
+  type GasDef,
+  type SealingLevel,
+  type VoidSpace,
+} from '../lib/calc';
+import { formatDecimal } from '../lib/parse';
+import NumberField from './NumberField';
+
+function VoidEditor({
+  label,
+  v,
+  onChange,
+}: {
+  label: string;
+  v: VoidSpace | undefined;
+  onChange: (v: VoidSpace | undefined) => void;
+}) {
+  return (
+    <div className="void">
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={!!v}
+          onChange={(e) => onChange(e.target.checked ? { heightM: 0.5, protected: true } : undefined)}
+        />
+        {label} var
+      </label>
+      {v && (
+        <div className="voidrow">
+          <NumberField
+            label="Yükseklik (m)"
+            value={v.heightM}
+            min={0}
+            usualMax={3}
+            onChange={(h) => onChange({ ...v, heightM: h })}
+          />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={v.protected}
+              onChange={(e) => onChange({ ...v, protected: e.target.checked })}
+            />
+            Aynı sistemle korunuyor (hesaba katılır)
+          </label>
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface Props {
+  input: CalcInput;
+  gas: GasDef;
+  set: (p: Partial<CalcInput>) => void;
+}
+
+/** Mahal: insan bulunması, ölçüler, ortam koşulları, boşluklar ve sızdırmazlık. */
+export default function RoomCard({ input, gas, set }: Props) {
+  const minHold = minHoldTimeMin(input.hazard);
+  const gross = volumeBreakdown(input);
+  const grossM3 = gross.room + gross.floor + gross.ceil;
+
+  return (
+    <section id="sec2" className="card">
+      <h2>2 · Mahal</h2>
+      <fieldset className="choice">
+        <legend>Mahalde insan bulunur mu?</legend>
+        {([true, false] as const).map((yes) => (
+          <label key={String(yes)} className="check">
+            <input
+              type="radio"
+              name="occupied"
+              checked={input.occupied === yes}
+              onChange={() => set({ occupied: yes })}
+            />
+            {yes ? 'Evet' : 'Hayır'}
+          </label>
+        ))}
+        <small className="muted">Güvenlik kontrolünün kurallarını belirler.</small>
+      </fieldset>
+      <h3>Ölçüler</h3>
+      <div className="row3">
+        <NumberField label="Uzunluk L (m)" value={input.L} above={0} usualMax={200} onChange={(v) => set({ L: v })} />
+        <NumberField label="Genişlik W (m)" value={input.W} above={0} usualMax={200} onChange={(v) => set({ W: v })} />
+        <NumberField label="Yükseklik H (m)" value={input.H} above={0} usualMax={30} onChange={(v) => set({ H: v })} />
+      </div>
+      <div className="row2">
+        <NumberField
+          label="Geçirimsiz hacim (m³)"
+          value={input.deductM3}
+          min={0}
+          problem={input.deductM3 >= grossM3 ? `mahal hacminden (${formatDecimal(grossM3)} m³) küçük olmalı` : null}
+          hint="Kolon, tank, sabit ekipman"
+          onChange={(v) => set({ deductM3: v })}
+        />
+        <NumberField
+          label="Rakım (m)"
+          value={input.altitudeM}
+          min={0}
+          max={MAX_ALTITUDE_M}
+          onChange={(v) => set({ altitudeM: v })}
+        />
+      </div>
+      <fieldset className="voids">
+        <legend>Yükseltilmiş döşeme ve asma tavan</legend>
+        <small className="muted">
+          Yükseklik H, döşeme ile asma tavan arasındaki net yüksekliktir. Boşluk yüksekliklerini burada ayrıca girin;
+          taban alanı oda ile aynı sayılır.
+        </small>
+        <VoidEditor label="Yükseltilmiş döşeme" v={input.floorVoid} onChange={(v) => set({ floorVoid: v })} />
+        <VoidEditor label="Asma tavan" v={input.ceilingVoid} onChange={(v) => set({ ceilingVoid: v })} />
+      </fieldset>
+      <h3>Ortam koşulları</h3>
+      <div className="row2">
+        <NumberField
+          label="En düşük sıcaklık (°C)"
+          value={input.tempC}
+          min={MIN_TEMP_C}
+          max={MAX_TEMP_C}
+          hint="gaz miktarını belirler"
+          onChange={(v) => set({ tempC: v })}
+        />
+        <NumberField
+          label="En yüksek sıcaklık (°C)"
+          value={input.maxTempC ?? input.tempC}
+          min={MIN_TEMP_C}
+          max={MAX_TEMP_C}
+          problem={(input.maxTempC ?? input.tempC) < input.tempC ? 'en düşük sıcaklıktan küçük olamaz' : null}
+          hint="insan güvenliği kontrolünü belirler"
+          onChange={(v) => set({ maxTempC: v })}
+        />
+      </div>
+      {gas.category === 'co2' && (
+        <details className="voids">
+          <summary>
+            CO₂ açıklık / ventilasyon telafisi <small>(NFPA 12 §5.3.5.1/.2 – yalnız CO₂)</small>
+          </summary>
+          <p className="muted">
+            Kapatılamayan açıklıklar için tasarım konsantrasyonunda 1 dakikalık öngörülen kayıp (A.5.5.2 denklemi; derin
+            yangında tutma süresi boyunca), kapatılamayan havalandırma için deşarj süresince taşınan hacim ÷ hacim
+            faktörü eklenir. Sıfır = telafi yok.
+          </p>
+          <div className="row3">
+            <NumberField
+              label="Kapatılamayan açıklık alanı (m²)"
+              value={input.openingAreaM2 ?? 0}
+              min={0}
+              hint="akış katsayısı dahil etkin alan"
+              onChange={(v) => set({ openingAreaM2: v })}
+            />
+            <NumberField
+              label="Açıklık taban kotu (m)"
+              value={input.openingHeightM ?? 0}
+              min={0}
+              hint="h = H − kot; tavan açıklığında kayıp ≈ 0"
+              onChange={(v) => set({ openingHeightM: v })}
+            />
+            <NumberField
+              label="Havalandırma debisi (m³/dk)"
+              value={input.ventAirflowM3Min ?? 0}
+              min={0}
+              hint="kapatılamayan/kapatılmayan sistem debisi"
+              onChange={(v) => set({ ventAirflowM3Min: v })}
+            />
+          </div>
+        </details>
+      )}
+      <h3>Sızdırmazlık</h3>
+
+      <label className="field">
+        <span>Mahal sızdırmazlığı</span>
+        <select value={input.sealing ?? 'orta'} onChange={(e) => set({ sealing: e.target.value as SealingLevel })}>
+          <option value="iyi">İyi: ölçülmüş, tüm geçişler kapalı</option>
+          <option value="orta">Orta: ölçülmemiş, belirgin açıklık yok</option>
+          <option value="zayif">Zayıf: görünür boşluk veya geçiş var</option>
+        </select>
+      </label>
+      <NumberField
+        label="Hedef tutma süresi (dk)"
+        value={input.holdTimeMin ?? 10}
+        min={1}
+        hint={`standart minimum ${minHold} dk`}
+        onChange={(v) => set({ holdTimeMin: v })}
+      />
+    </section>
+  );
+}

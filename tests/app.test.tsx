@@ -155,7 +155,7 @@ describe('tüp seçimi ve 3D bilgisi', () => {
 
   it('tüp tipi değişince adet güncellenir (80 L × 2)', () => {
     render(<App />);
-    fireEvent.change(screen.getByLabelText(/Tüp tipi/), { target: { value: '80L' } });
+    fireEvent.click(screen.getByRole('radio', { name: '80 L tüp' }));
     // 98.78 kg / 90 kg → 2 adet
     expect(screen.getByText(/80 L tüp × 2 adet/)).toBeTruthy();
   });
