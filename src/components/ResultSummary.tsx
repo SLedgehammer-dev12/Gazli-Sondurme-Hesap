@@ -52,7 +52,7 @@ export default function ResultSummary({ input, ev, problems, canSave, maxScenari
   const { result, gas } = ev;
   const v = verdict(result);
   return (
-    <section id="sec4" className="card result">
+    <section id="sec4" className="card result" tabIndex={-1}>
       <h2 className="sr-only">Sonuç</h2>
       <div className="resulthead">
         <p className={`verdict ${result.safety.level}`}>

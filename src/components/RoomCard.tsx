@@ -124,10 +124,12 @@ export default function RoomCard({ name, onRename, onRemove, input, gas, set }: 
       </div>
       <fieldset className="voids">
         <legend>Yükseltilmiş döşeme ve asma tavan</legend>
-        <small className="muted">
-          Yükseklik H, döşeme ile asma tavan arasındaki net yüksekliktir. Boşluk yüksekliklerini burada ayrıca girin;
-          taban alanı oda ile aynı sayılır.
-        </small>
+        {(input.floorVoid || input.ceilingVoid) && (
+          <small className="muted">
+            Yükseklik H, döşeme ile asma tavan arasındaki net yüksekliktir. Boşluk yüksekliklerini burada ayrıca girin;
+            taban alanı oda ile aynı sayılır.
+          </small>
+        )}
         <VoidEditor label="Yükseltilmiş döşeme" v={input.floorVoid} onChange={(v) => set({ floorVoid: v })} />
         <VoidEditor label="Asma tavan" v={input.ceilingVoid} onChange={(v) => set({ ceilingVoid: v })} />
       </fieldset>

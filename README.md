@@ -60,7 +60,7 @@ yeni terminallerde ek ayar gerekmez.
 
 ## Güncelleme kontrolü
 
-Header'daki **Güncelleme kontrol et** düğmesi GitHub Releases API'sinden son sürümü sorgular
+Sayfanın altındaki **Güncelleme kontrol et** düğmesi GitHub Releases API'sinden son sürümü sorgular
 (`src/lib/update.ts`); yeni sürüm varsa indirme bağlantılı bildirim gösterir. Çevrimdışıysa
 sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kullanıcıya bırakılır.
 
@@ -116,7 +116,10 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
 - `src/lib/scene/layout.ts` – pano odası, tüp odası, çatı, personel ve kamera yerleşimi (saf, testli)
 - `src/components/Scene3D.tsx`, `src/components/scene/` – 3D mahal (tehlike sınıfına göre), tüp odası, borulama ve deşarj bulutu
   (temsilidir; hesaba girmez)
-- `src/App.tsx` – 6 adımlı wizard (standart → mahal → tehlike/gaz → sonuç → 3D → karşılaştırma)
+- `src/App.tsx` – sayfa düzeni: solda girdiler (`ProjectCard`, `GasCard`, `RoomCard`, `CylinderCard`), sağda sabit
+  sonuç (`ResultSummary`) ve sekmeler (3D, hesap ve uyarılar, senaryolar, proje özeti)
+- `src/lib/evaluate.ts` – bir girdinin sonucu + tüp adedi + güvenlik özeti; form, senaryo, mahal listesi ve rapor ortak kullanır
+- `src/store/projectFile.ts` – proje dosyası (.json) biçimi ve doğrulaması; `useStore.ts` – form, mahaller, geri alma
 - `electron/` – masaüstü kabuğu (`main.cjs`, `preload.cjs`); `electron-builder.yml` – paketleme;
   `build/` – uygulama ikonları (png/icns/ico)
 

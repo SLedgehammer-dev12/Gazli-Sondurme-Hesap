@@ -52,6 +52,7 @@ export default function Tabs<T extends string>({
           id={`panel-${t.id}`}
           className={`panel panel-${t.id}`}
           role="tabpanel"
+          tabIndex={0}
           aria-labelledby={`tab-${t.id}`}
           hidden={t.id !== active}
         >

@@ -153,6 +153,9 @@ function AppInner() {
 
   return (
     <FormValidityContext.Provider value={validity}>
+      <a className="skiplink" href="#sec4">
+        Sonuca geç
+      </a>
       <div className="page">
         <main className="layout">
           <div className="inputs">

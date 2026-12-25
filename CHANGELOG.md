@@ -3,6 +3,33 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-25 (kullanım kolaylığı, proje dosyası ve birden çok mahal)
+
+Hesap formülleri ve standart değerleri değişmedi.
+
+### Sayfa düzeni
+
+- Girdiler solda, sonuç ve 3D sağda; ölçü değişirken sonuç ekranda kalır. Dar ekranda gaz miktarı, tüp adedi ve
+  güvenlik durumu alttaki şeritte görünür.
+- İnsan güvenliği sonucu renk, simge ve yazıyla sonucun başındadır. "Mahalde insan bulunur mu?" sorusu Mahal
+  bölümünün başına alındı.
+- Tüp tipi doğrudan adet tablosundan seçilir. 3D ayarları (duvar kalınlığı dahil) "Görünüm ayarları" altındadır.
+
+### Güvenli kullanım
+
+- Sıfırlama, senaryo ve mahal silme, senaryo yükleme ve dosya açma geri alınabilir.
+- Altı senaryo sınırında eski kayıt artık sessizce silinmez; yer açılması istenir.
+- Hatalı değer ilgili alanın altında gösterilir, sonuç bölümünden o alana gidilir. Alışılmadık ölçüde uyarı verilir.
+- Tarayıcının yazdırma komutu (Ctrl+P / Cmd+P) boş sayfa yerine raporu verir.
+- Sonuç, uyarı ve raporda ondalık virgül kullanılır.
+
+### Proje
+
+- Bir projede 30'a kadar mahal; "Proje özeti"nde mahallerin sonuçları ve toplam tüp dökümü.
+- Proje dosyaya kaydedilir ve açılır (.json). Dosya içeriği açılırken doğrulanır, düzeltmeler bildirilir.
+- Rapora proje bilgisi, senaryo karşılaştırması ve bütün mahaller eklendi.
+- Senaryolar yan yana tabloda, formdaki güncel girişle birlikte karşılaştırılır.
+
 ## [1.1.0] - 2026-12-25 (standart düzeltmeleri, insan güvenliği kontrolü ve 3D mahaller)
 
 ### ⚠️ Hesap sonuçlarını değiştiren düzeltmeler
