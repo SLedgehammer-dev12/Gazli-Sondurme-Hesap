@@ -96,6 +96,10 @@ export interface Scene3DProps {
   /** Çizilen mahal tipi */
   roomKind: RoomKind;
   roof: boolean;
+  /** Duvar, tavan ve çatı saydamlığı (0-1) */
+  transparency: number;
+  /** Yükseltilmiş döşeme saydamlığı (0-1) */
+  floorTransparency: number;
   /** Personel çizilsin mi; mahal içindekiler yalnız `occupied` iken */
   people: boolean;
   occupied: boolean;
@@ -353,6 +357,8 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
         slabT={slabT}
         closed={p.closed}
         roof={roof}
+        transparency={p.transparency}
+        floorTransparency={p.floorTransparency}
         alarm={p.discharged}
         doorOpen={p.discharged && !p.gasOn}
         door={door}
@@ -362,7 +368,16 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
       />
       {p.equipment && <RoomEquipment plan={room} y={roomBottom} kit={kit} />}
       <Bank plan={bank} shape={shape} category={p.category} groundY={y0} kit={kit} />
-      {store && <StoreRoomShell room={store} wallT={wt} slabT={slabT} closed={p.closed} kit={kit} />}
+      {store && (
+        <StoreRoomShell
+          room={store}
+          wallT={wt}
+          slabT={slabT}
+          closed={p.closed}
+          transparency={p.transparency}
+          kit={kit}
+        />
+      )}
       <Pipes segs={pipes} kit={kit} />
       <Instances geometry={kit.cyl} material={kit.steel} items={nozzles.bodies} shadow={false} />
       <Instances geometry={kit.cyl} material={kit.steel} items={nozzles.heads} shadow={false} />

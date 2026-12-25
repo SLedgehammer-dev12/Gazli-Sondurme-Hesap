@@ -251,3 +251,20 @@ describe('DXF planı', () => {
     expect(planGeometry({ ...initialInput, L: 0 }, '40L', 3)).toBeNull();
   });
 });
+
+describe('3D saydamlık ayarı', () => {
+  it('döşeme ayarı yalnız korunan döşeme altı varsa çıkar', () => {
+    render(<App />);
+    fireEvent.click(screen.getByText('Görünüm ayarları'));
+    expect(screen.getByLabelText(/Duvar, tavan ve çatı saydamlığı/)).toBeTruthy();
+    expect(screen.queryByLabelText(/döşeme saydamlığı/)).toBeNull();
+    fireEvent.click(screen.getByLabelText(/Yükseltilmiş döşeme var/));
+    const slider = screen.getByLabelText<HTMLInputElement>(/döşeme saydamlığı/);
+    expect(slider.value).toBe('70');
+    fireEvent.change(slider, { target: { value: '20' } });
+    expect(slider.value).toBe('20');
+    fireEvent.click(screen.getByLabelText(/Aynı sistemle korunuyor/));
+    expect(screen.queryByLabelText(/döşeme saydamlığı/)).toBeNull();
+    expect(screen.getByText(/işaretli olmadığı için/)).toBeTruthy();
+  });
+});

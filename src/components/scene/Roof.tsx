@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { V3 } from '../../lib/scene/geometry';
 import { roofLayout } from '../../lib/scene/layout';
 import { between, Instances, useDisposable, type Kit, type Placement } from './Instances';
-import { Box } from './parts';
+import { Box, useTransparency } from './parts';
 
 /**
  * Trapez sac beşik çatı. Maket görünümünde yalnız sağ uç çizilir ve kesit kenarında çelik
@@ -16,6 +16,7 @@ export default function Roof({
   baseY,
   slabT,
   closed,
+  transparency,
   kit,
 }: {
   l: number;
@@ -25,6 +26,7 @@ export default function Roof({
   baseY: number;
   slabT: number;
   closed: boolean;
+  transparency: number;
   kit: Kit;
 }) {
   const r = roofLayout(l, w, wallT, closed);
@@ -48,6 +50,8 @@ export default function Roof({
       slab: new THREE.MeshStandardMaterial({ color: '#c3c7c8', roughness: 0.95 }),
     };
   }, [halfW, rise]);
+
+  useTransparency([res.sheet, res.rib, res.wall, res.slab], transparency);
 
   const parts = useMemo(() => {
     const ribs: Placement[] = [];

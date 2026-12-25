@@ -15,6 +15,24 @@ const VIEWS: { id: SceneView; label: string }[] = [
   { id: 'tup', label: 'Tüp odası' },
 ];
 
+/** Saydamlık kaydırıcısı, yüzde olarak. */
+function Transparency({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <label className="field inline">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={90}
+        step={5}
+        value={Math.round(value * 100)}
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+      />
+      <span className="secvalue">%{Math.round(value * 100)}</span>
+    </label>
+  );
+}
+
 interface Props {
   input: CalcInput;
   ev: Evaluation;
@@ -35,6 +53,9 @@ export default function ScenePanel({ input, ev, bankCount, set, discharged, onDi
   const [roomChoice, setRoomChoice] = useState<RoomKind | 'auto'>('auto');
   const autoRoom = roomKindForHazard(input.hazard) ?? 'pano';
   const [roof, setRoof] = useState(true);
+  const [transparency, setTransparency] = useState(0);
+  // döşeme altı borular ilk açılışta da görünsün
+  const [floorTransparency, setFloorTransparency] = useState(0.7);
   const [people, setPeople] = useState(true);
   const [view, setView] = useState<{ id: SceneView; nonce: number }>({ id: 'genel', nonce: 0 });
   const [sectionAxis, setSectionAxis] = useState<SectionAxis>('off');
@@ -120,6 +141,21 @@ export default function ScenePanel({ input, ev, bankCount, set, discharged, onDi
             </>
           )}
         </div>
+        <div className="secrow">
+          <Transparency label="Duvar, tavan ve çatı saydamlığı" value={transparency} onChange={setTransparency} />
+          {input.floorVoid?.protected && (
+            <Transparency
+              label="Yükseltilmiş döşeme saydamlığı"
+              value={floorTransparency}
+              onChange={setFloorTransparency}
+            />
+          )}
+        </div>
+        {input.floorVoid && !input.floorVoid.protected && (
+          <p className="muted">
+            Döşeme altı “Aynı sistemle korunuyor” işaretli olmadığı için bu boşluğa boru ve nozul çizilmez.
+          </p>
+        )}
         <NumberField
           label="Duvar kalınlığı (m)"
           value={input.wallT ?? 0.2}
@@ -156,6 +192,8 @@ export default function ScenePanel({ input, ev, bankCount, set, discharged, onDi
             equipment={equipment}
             roomKind={roomChoice === 'auto' ? autoRoom : roomChoice}
             roof={roof}
+            transparency={transparency}
+            floorTransparency={input.floorVoid?.protected ? floorTransparency : 0}
             people={people}
             occupied={input.occupied}
             view={view.id}

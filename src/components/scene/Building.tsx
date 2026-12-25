@@ -5,7 +5,7 @@ import type { Corner, DoorOpening, V3 } from '../../lib/scene/geometry';
 import { roofLayout, spread } from '../../lib/scene/layout';
 import { Instances, useDisposable, type Kit, type Placement } from './Instances';
 import Roof from './Roof';
-import { Box, CutAway } from './parts';
+import { Box, CutAway, useTransparency } from './parts';
 import { epoxyTexture, raisedFloorTexture, signTexture } from './textures';
 
 export interface BuildingProps {
@@ -25,6 +25,10 @@ export interface BuildingProps {
   alarm: boolean;
   /** Tahliye sırasında kapı açık */
   doorOpen: boolean;
+  /** Duvar, tavan ve çatı saydamlığı (0-1) */
+  transparency: number;
+  /** Yükseltilmiş döşeme saydamlığı (0-1) */
+  floorTransparency: number;
   door: DoorOpening | null;
   /** L biçimli mahalin eksik köşesi: dolu blok olarak çizilir */
   corner?: Corner;
@@ -71,6 +75,7 @@ export default function Building(b: BuildingProps) {
       skirting: new THREE.MeshStandardMaterial({ color: '#5d6b78', roughness: 0.7 }),
       slab: new THREE.MeshStandardMaterial({ color: '#8b8f93', roughness: 0.95 }),
       floor: new THREE.MeshStandardMaterial({ map: floorVoidH > 0 ? raised : epoxy, roughness: 0.42, metalness: 0.05 }),
+      panel: new THREE.MeshStandardMaterial({ color: '#b9c0c6', roughness: 0.35, metalness: 0.85 }),
       ceiling: new THREE.MeshStandardMaterial({ color: '#eef0f0', roughness: 0.95 }),
       door: new THREE.MeshStandardMaterial({ color: '#66788a', roughness: 0.45, metalness: 0.35 }),
       vent: new THREE.MeshStandardMaterial({ color: '#d9772b', roughness: 0.5, metalness: 0.3 }),
@@ -80,6 +85,13 @@ export default function Building(b: BuildingProps) {
       edgeMat: new THREE.LineBasicMaterial({ color: '#7f8ea3', transparent: true, opacity: 0.45 }),
     };
   }, [l, w, t, total, floorVoidH > 0]);
+
+  useTransparency([res.wall, res.skirting, res.ceiling, res.door], b.transparency);
+  // boşluk yoksa döşeme beton plağın üstündedir; saydamlaştırmanın anlamı yok
+  const floorClear = floorVoidH > 0 ? b.floorTransparency : 0;
+  useTransparency([res.floor], floorClear);
+  // alttaki taşıyıcı sac ikinci bir perde oluşturup boruyu soldurmasın
+  useTransparency([res.panel], floorClear > 0 ? 1 : 0);
 
   const lights = useMemo(
     () =>
@@ -130,7 +142,7 @@ export default function Building(b: BuildingProps) {
       <lineSegments geometry={res.edges} material={res.edgeMat} />
       {/* zemin plağı ve bitmiş döşeme */}
       <Box p={[0, y0 - slabT / 2, 0]} s={[l + 2 * t, slabT, w + 2 * t]} mat={res.slab} kit={kit} cast />
-      {floorVoidH > 0 && <Box p={[0, roomBottom - 0.02, 0]} s={[l, 0.035, w]} mat={kit.steel} kit={kit} />}
+      {floorVoidH > 0 && <Box p={[0, roomBottom - 0.02, 0]} s={[l, 0.035, w]} mat={res.panel} kit={kit} />}
       <Instances geometry={kit.cyl} material={kit.steel} items={pedestals} shadow={false} />
       <mesh rotation-x={-Math.PI / 2} position={[0, roomBottom + 0.002, 0]} material={res.floor} receiveShadow>
         <planeGeometry args={[l, w]} />
@@ -235,7 +247,9 @@ export default function Building(b: BuildingProps) {
       {roof && !closed && ceilVoidH > 0 && (
         <Box p={[(cutX + l / 2) / 2, roomTop + 0.014, 0]} s={[l / 2 - cutX, 0.016, w]} mat={res.ceiling} kit={kit} />
       )}
-      {roof && <Roof l={l} w={w} wallT={t} baseY={y1} slabT={slabT} closed={closed} kit={kit} />}
+      {roof && (
+        <Roof transparency={b.transparency} l={l} w={w} wallT={t} baseY={y1} slabT={slabT} closed={closed} kit={kit} />
+      )}
     </>
   );
 }

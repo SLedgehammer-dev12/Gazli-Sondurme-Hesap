@@ -19,6 +19,8 @@ Gaz miktarı formülleri ve standart değerleri değişmedi.
 - Ölçülü 2D plan: ekranda ayrı sekmede ve raporda. Nozul, boru ve tüp yerleri şematiktir.
 - Plan AutoCAD dosyası (DXF, metre) olarak indirilir; duvar, boru, tüp, nozul ve ölçüler ayrı katmandadır.
 - Gaz karşılaştırma: seçili mahal için standardın bütün gazları gaz miktarı, tüp, güvenlik ve CO₂ eşdeğeriyle yan yana.
+- 3D'de duvar, tavan, çatı ve yükseltilmiş döşeme için saydamlık ayarı. Korunan döşeme altındaki borular ilk açılışta da
+  görünür.
 - Ortak gruptaki mahalin 3D tüp odasında grubun bütün tüpleri çizilir.
 - Excel tablosuna tahliye alanı, eksik köşe ve tüp grubu sütunları eklendi.
 
