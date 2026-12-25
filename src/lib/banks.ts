@@ -1,5 +1,5 @@
 import { calculate, type SafetyLevel } from './calc';
-import { evaluate, type OkEvaluation } from './evaluate';
+import { evaluate, type Evaluation, type OkEvaluation } from './evaluate';
 import type { BankId, Room } from '../store/projectFile';
 
 export interface BankMember {
@@ -89,4 +89,13 @@ export function projectBanks(rooms: Room[], reserve = 0, invalidRoom: number | n
       return { id, members, count, problem };
     });
   return { shared, totals: [...totals.values()], missing };
+}
+
+/** Mahalin tüp odasında duran ana tüp sayısı: geçerli ortak grupta grubun tamamı, yoksa kendi tüpleri. */
+export function bankCountFor(rooms: Room[], roomId: number, ev: Evaluation): number {
+  if (!ev.ok) return 0;
+  const bank = rooms.find((r) => r.id === roomId)?.bank;
+  if (!bank) return ev.count;
+  const group = projectBanks(rooms.filter((r) => r.bank === bank)).shared[0];
+  return group.problem ? ev.count : group.count;
 }

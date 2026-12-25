@@ -11,6 +11,7 @@ import {
 import { co2MaterialList } from '../data/validate';
 import { formatDecimal as nf } from '../lib/parse';
 import type { ProjectInfo, Scenario } from '../store/useStore';
+import PlanDrawing from './PlanDrawing';
 import { climateText, holdTimeText, ventText, ventTitle } from './ResultDetails';
 import { ResultCells, ResultHeadCells } from './ScenarioTable';
 import { APP_VERSION } from '../lib/version';
@@ -31,6 +32,8 @@ export interface ReportViewProps {
   cylCount: number;
   /** Seçili tüpün gerçek dolumu. */
   cylFill?: number;
+  /** Planda çizilen tüp sayısı; ortak grupta grubun tamamı. */
+  bankCount?: number;
   cylSelectedLabel: string;
   generatedAt: string;
 }
@@ -289,6 +292,15 @@ export default function ReportView(props: ReportViewProps) {
             <li key={i}>{m}</li>
           ))}
         </ul>
+      </section>
+
+      <section className="report-plan">
+        <h2>5 · Plan (şematik)</h2>
+        <PlanDrawing
+          input={input}
+          cylId={cylOptions.find((c) => c.label === cylSelectedLabel)?.id ?? ''}
+          bankCount={props.bankCount ?? cylCount}
+        />
       </section>
 
       {scenarios.length > 0 && (

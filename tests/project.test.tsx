@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import App from '../src/App';
 import { calculate, inertVentAreaM2, type CalcInput } from '../src/lib/calc';
-import { projectBanks } from '../src/lib/banks';
+import { bankCountFor, projectBanks } from '../src/lib/banks';
 import { projectCsv } from '../src/lib/csv';
 import { evaluate, findGas } from '../src/lib/evaluate';
 import { buildPipePlan, inCorner, roomNozzles } from '../src/lib/scene/geometry';
@@ -121,6 +121,14 @@ describe('L biçimli mahal', () => {
     expect(plan.units.filter((u) => inCorner(u.x + plan.unitW / 2, u.z - plan.unitD / 2, L, W, c))).toEqual([]);
   });
 
+  it('2D planda mahal ve köşe ölçüleri yazılır', () => {
+    useStore.getState().set({ notch: { l: 4, w: 2 } });
+    render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: '2D plan' }));
+    const plan = screen.getByRole('img', { name: /ölçülü planı/ });
+    expect([...plan.querySelectorAll('text')].map((t) => t.textContent)).toEqual(['10 m', '6 m', '4 m', '2 m']);
+  });
+
   it('formda seçilir, sonuç ve rapor metni değişir', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Mahal biçimi/), { target: { value: 'L' } });
@@ -156,6 +164,15 @@ describe('ortak tüp grubu', () => {
     expect(shared[0].problem).not.toBeNull();
     expect(totals).toEqual([]);
     expect(missing).toEqual(['M1', 'M2']);
+  });
+
+  it('tüp odasında grubun tamamı çizilir; geçersiz grupta mahalin kendi tüpleri', () => {
+    const rooms = [room(1, {}, 'A'), room(2, { L: 30 }, 'A')];
+    const own = evaluate(rooms[0].input);
+    const big = evaluate(rooms[1].input);
+    expect(own.ok && big.ok && bankCountFor(rooms, 1, own) === big.count).toBe(true);
+    const mixed = [rooms[0], room(2, { L: 30, gasId: 'FK-5-1-12' }, 'A')];
+    expect(own.ok && bankCountFor(mixed, 1, own) === own.count).toBe(true);
   });
 
   it('formu geçersiz mahal eski değeriyle hesaba katılmaz', () => {

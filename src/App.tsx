@@ -4,6 +4,7 @@ import CylinderCard from './components/CylinderCard';
 import { AppErrorBoundary } from './components/ErrorBoundaries';
 import GasCard from './components/GasCard';
 import { FormValidityContext } from './components/NumberField';
+import PlanDrawing from './components/PlanDrawing';
 import ProjectCard from './components/ProjectCard';
 import ProjectSummary from './components/ProjectSummary';
 import ProjectReport from './components/ProjectReport';
@@ -14,13 +15,14 @@ import ScenarioTable from './components/ScenarioTable';
 import ScenePanel from './components/ScenePanel';
 import Tabs from './components/Tabs';
 import Toast from './components/Toast';
+import { bankCountFor } from './lib/banks';
 import { evaluate, verdict } from './lib/evaluate';
 import { checkForUpdate, type UpdateInfo } from './lib/update';
 import { APP_VERSION } from './lib/version';
 import { currentRooms, MAX_SCENARIOS, useStore } from './store/useStore';
 import './index.css';
 
-type TabId = '3d' | 'hesap' | 'senaryo' | 'proje';
+type TabId = '3d' | 'plan' | 'hesap' | 'senaryo' | 'proje';
 
 function UpdateNotice({ update }: { update: UpdateInfo }) {
   return (
@@ -119,6 +121,7 @@ function AppInner() {
   }, []);
   const validity = useMemo(() => ({ report: reportField, formVersion }), [reportField, formVersion]);
   const problems = Object.entries(fieldErrors).map(([id, message]) => ({ id, message }));
+  const bankCount = bankCountFor(rooms, activeRoom, ev);
   const invalidRoom = problems.length > 0 ? activeRoom : null;
   /** Ekrandaki alanlarla tutarlı, geçerli sonuç; yoksa null. */
   const shown = problems.length === 0 && ev.ok ? ev : null;
@@ -233,10 +236,20 @@ function AppInner() {
                       <ScenePanel
                         input={input}
                         ev={ev}
+                        bankCount={bankCount}
                         set={set}
                         discharged={discharged}
                         onDischarge={toggleDischarge}
                       />
+                    ),
+                  },
+                  {
+                    id: 'plan',
+                    label: '2D plan',
+                    content: shown ? (
+                      <PlanDrawing input={input} cylId={shown.cylinder.id} bankCount={bankCount} />
+                    ) : (
+                      <p className="muted">Geçerli bir sonuç yok.</p>
                     ),
                   },
                   {

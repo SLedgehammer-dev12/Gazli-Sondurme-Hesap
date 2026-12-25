@@ -147,10 +147,10 @@ function CameraRig({ view, nonce, dims }: { view: SceneView; nonce: number; dims
     setControls(c);
     return () => c.dispose();
   }, [camera, gl, invalidate]);
-  const { l, w, total, roomBottom, roomH, storeMinX, storeHalfZ, roofH } = dims;
+  const { l, w, total, roomBottom, roomH, storeMinX, storeHalfZ, roofH, cornerW } = dims;
   useEffect(() => {
     if (!controls) return;
-    const pose = cameraPose(view, { l, w, total, roomBottom, roomH, storeMinX, storeHalfZ, roofH }, aspect);
+    const pose = cameraPose(view, { l, w, total, roomBottom, roomH, storeMinX, storeHalfZ, roofH, cornerW }, aspect);
     const size = Math.max(l - storeMinX, w, total);
     camera.position.set(...pose.position);
     camera.fov = pose.fov;
@@ -162,7 +162,23 @@ function CameraRig({ view, nonce, dims }: { view: SceneView; nonce: number; dims
     controls.maxDistance = size * 5 + 10;
     controls.update();
     invalidate();
-  }, [controls, camera, invalidate, aspect, view, nonce, l, w, total, roomBottom, roomH, storeMinX, storeHalfZ, roofH]);
+  }, [
+    controls,
+    camera,
+    invalidate,
+    aspect,
+    view,
+    nonce,
+    l,
+    w,
+    total,
+    roomBottom,
+    roomH,
+    storeMinX,
+    storeHalfZ,
+    roofH,
+    cornerW,
+  ]);
   return null;
 }
 
@@ -313,7 +329,17 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
       <CameraRig
         view={p.view}
         nonce={p.viewNonce}
-        dims={{ l, w, total, roomBottom, roomH: h, storeMinX: minX, storeHalfZ: (store?.halfZ ?? 0) + wt, roofH }}
+        dims={{
+          l,
+          w,
+          total,
+          roomBottom,
+          roomH: h,
+          storeMinX: minX,
+          storeHalfZ: (store?.halfZ ?? 0) + wt,
+          roofH,
+          cornerW,
+        }}
       />
       <Building
         l={l}

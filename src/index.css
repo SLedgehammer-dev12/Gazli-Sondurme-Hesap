@@ -377,6 +377,31 @@ button.small {
   text-align: left;
   text-decoration: underline;
 }
+.plan {
+  margin: 0;
+}
+.plan svg {
+  display: block;
+  width: 100%;
+  max-height: 560px;
+  background: #fff;
+  border-radius: 8px;
+}
+.plan .plandims text {
+  fill: #222;
+  stroke: none;
+}
+.plan figcaption {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.report-plan {
+  break-inside: avoid;
+}
+.report .plan svg {
+  max-height: 110mm;
+}
 .report + .report {
   break-before: page;
 }

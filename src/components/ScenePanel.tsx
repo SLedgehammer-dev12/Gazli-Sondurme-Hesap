@@ -18,13 +18,15 @@ const VIEWS: { id: SceneView; label: string }[] = [
 interface Props {
   input: CalcInput;
   ev: Evaluation;
+  /** Tüp odasında çizilen tüp sayısı; ortak grupta grubun tamamı. */
+  bankCount: number;
   set: (p: Partial<CalcInput>) => void;
   discharged: boolean;
   onDischarge: () => void;
 }
 
 /** 3D görünüm ve ayarları; buradaki hiçbir seçim hesaba girmez. */
-export default function ScenePanel({ input, ev, set, discharged, onDischarge }: Props) {
+export default function ScenePanel({ input, ev, bankCount, set, discharged, onDischarge }: Props) {
   const { gas, cylinder: cylSelected } = ev;
   const cylCount = ev.ok ? ev.count : 0;
   const [settings, setSettings] = useState(false);
@@ -146,7 +148,7 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
             ceilH={input.ceilingVoid?.heightM ?? 0}
             ceilOn={!!input.ceilingVoid?.protected}
             cylId={cylSelected.id}
-            cylCount={cylCount}
+            cylCount={bankCount}
             category={gas.category}
             ventAreaM2={ev.ok ? (ev.result.ventAreaM2 ?? 0) : 0}
             wallT={input.wallT ?? 0.2}
@@ -172,7 +174,8 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
             {cylSelected.label} × {cylCount} adet
           </b>{' '}
           · şematik, akış hesabının yerine geçmez.
-          {cylCount > MAX_DRAWN_CYLINDERS && ` Çizimde ilk ${MAX_DRAWN_CYLINDERS} tüp gösterilir.`}
+          {bankCount > cylCount && ` Tüp odasında ortak grubun ${bankCount} tüpü çizilir.`}
+          {bankCount > MAX_DRAWN_CYLINDERS && ` Çizimde ilk ${MAX_DRAWN_CYLINDERS} tüp gösterilir.`}
         </p>
       )}
       <p className="muted legend">

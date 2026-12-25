@@ -16,6 +16,8 @@ Gaz miktarı formülleri ve standart değerleri değişmedi.
 - L biçimli mahal: eksik köşe hacimden, korunan boşluklardan ve 3D yerleşimden çıkarılır.
 - İnert gazlarda basınç tahliye alanı: mahalin dayanımı ve en yüksek debi girilirse hesaplanır. Ön hesaptır.
   Halokarbonlarda alan şematik kalır; iki yönlü kapak gereken gazlar belirtilir.
+- Ölçülü 2D plan: ekranda ayrı sekmede ve raporda. Nozul, boru ve tüp yerleri şematiktir.
+- Ortak gruptaki mahalin 3D tüp odasında grubun bütün tüpleri çizilir.
 - Excel tablosuna tahliye alanı, eksik köşe ve tüp grubu sütunları eklendi.
 
 ### Düzeltmeler

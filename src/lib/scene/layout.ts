@@ -439,6 +439,8 @@ export interface SceneDims {
   storeHalfZ: number;
   /** Tavan üstündeki çatı yüksekliği (çizilmiyorsa 0) */
   roofH: number;
+  /** L biçimli mahalde eksik köşenin eni (yoksa 0) */
+  cornerW?: number;
 }
 
 /** Kutunun sekiz köşesini de kadraja alan en yakın kamera uzaklığı (`dir`: hedeften kameraya). */
@@ -469,7 +471,7 @@ export function cameraPose(view: SceneView, s: SceneDims, aspect: number): Camer
   if (view === 'ic') {
     const eye = s.roomBottom + Math.min(1.7, s.roomH * 0.6);
     return {
-      position: [s.l / 2 - Math.min(0.4, s.l * 0.1), eye, s.w / 2 - Math.min(0.35, s.w * 0.1)],
+      position: [s.l / 2 - Math.min(0.4, s.l * 0.1), eye, s.w / 2 - Math.min(0.35, (s.w - (s.cornerW ?? 0)) * 0.1)],
       target: [-s.l * 0.2, eye - 0.3, -s.w * 0.4],
       fov: 68,
     };

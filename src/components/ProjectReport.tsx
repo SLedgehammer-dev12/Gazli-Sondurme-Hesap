@@ -1,3 +1,4 @@
+import { bankCountFor } from '../lib/banks';
 import { evaluate } from '../lib/evaluate';
 import type { ProjectInfo, Room, Scenario } from '../store/useStore';
 import { gasRef, STANDARDS } from './GasCard';
@@ -54,6 +55,7 @@ export default function ProjectReport({ project, rooms, activeRoom, scenarios, r
             cylOptions={ev.options}
             cylCount={ev.count}
             cylFill={ev.fill}
+            bankCount={bankCountFor(rooms, room.id, ev)}
             cylSelectedLabel={ev.cylinder.label}
             generatedAt={generatedAt}
           />
