@@ -15,6 +15,7 @@ import { APP_VERSION } from '../lib/version';
 
 export interface ReportViewProps {
   project?: ProjectInfo;
+  roomName?: string;
   scenarios?: Scenario[];
   input: CalcInput;
   gas: GasDef;
@@ -90,6 +91,7 @@ export default function ReportView(props: ReportViewProps) {
     [
       ['Proje', project?.name],
       ['Müşteri / tesis', project?.client],
+      ['Mahal', props.roomName],
       ['Hazırlayan', project?.preparedBy],
       ['Revizyon', project?.revision],
     ] as const

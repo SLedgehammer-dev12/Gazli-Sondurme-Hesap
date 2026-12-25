@@ -1,4 +1,4 @@
-import { gasesForStandard, hazardsForStandard, type CalcInput, type StandardId } from '../lib/calc';
+import { gasesForStandard, hazardsForStandard, type CalcInput, type StandardId, type VoidSpace } from '../lib/calc';
 import { co2MaterialList, gasList } from '../data/validate';
 
 /** Hesabı yapılabilen standartlar. ISO 6183 kendi yöntemi eklenene kadar listede değildir. */
@@ -35,6 +35,34 @@ const NUMERIC_KEYS = [
 export function sanitizeInput(raw: Partial<CalcInput>, defaults: CalcInput): { input: CalcInput; warnings: string[] } {
   const input: CalcInput = { ...defaults, ...raw };
   const warnings: string[] = [];
+
+  // Dosyadan gelen kayıtta tür hataları olabilir.
+  if (typeof input.occupied !== 'boolean') {
+    input.occupied = true;
+    warnings.push('Kayıtta mahalde insan bulunup bulunmadığı okunamadı; insan bulunduğu varsayıldı.');
+  }
+  for (const [key, name] of [
+    ['floorVoid', 'yükseltilmiş döşeme'],
+    ['ceilingVoid', 'asma tavan'],
+  ] as const) {
+    const v = input[key] as Partial<VoidSpace> | null | undefined;
+    if (v === undefined) continue;
+    if (v === null || !Number.isFinite(v.heightM) || typeof v.protected !== 'boolean') {
+      delete input[key];
+      warnings.push(`Kayıtlı ${name} bilgisi okunamadı; boşluk kaldırıldı.`);
+    }
+  }
+  for (const [key, name] of [
+    ['customC', 'tasarım konsantrasyonu'],
+    ['fillKg', 'tüp dolumu'],
+  ] as const) {
+    if (input[key] != null && !Number.isFinite(input[key])) {
+      input[key] = undefined;
+      warnings.push(`Kayıtlı ${name} okunamadı; varsayılan değer kullanıldı.`);
+    }
+  }
+  if (input.fillKg === null) input.fillKg = undefined;
+  if (!['iyi', 'orta', 'zayif'].includes(input.sealing as string)) input.sealing = defaults.sealing;
 
   for (const key of NUMERIC_KEYS) {
     if (!Number.isFinite(input[key])) {

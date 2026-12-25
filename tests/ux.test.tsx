@@ -3,11 +3,15 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import App from '../src/App';
 import { trText } from '../src/lib/format';
-import { emptyProject, initialInput, MAX_SCENARIOS, useStore } from '../src/store/useStore';
+import { parseProject, serializeProject } from '../src/store/projectFile';
+import { projectTotals } from '../src/components/ProjectSummary';
+import { currentRooms, emptyProject, initialInput, MAX_SCENARIOS, useStore } from '../src/store/useStore';
 
 beforeEach(() => {
   useStore.setState({
     input: { ...initialInput },
+    rooms: [{ id: 1, name: 'Mahal 1', input: { ...initialInput } }],
+    activeRoom: 1,
     scenarios: [],
     project: emptyProject,
     discharged: false,
@@ -115,5 +119,77 @@ describe('proje ve karşılaştırma', () => {
     const report = document.querySelector('.report')!;
     expect(report.textContent).toMatch(/Trafo Merkezi/);
     expect(report.textContent).toMatch(/Senaryo karşılaştırması/);
+  });
+});
+
+describe('birden çok mahal', () => {
+  it('yeni mahal kopya olarak açılır, mahaller kendi girdisini korur', () => {
+    render(<App />);
+    fireEvent.click(screen.getByText('+ Mahal ekle'));
+    type(/Uzunluk L/, '17');
+    fireEvent.click(screen.getByRole('button', { name: 'Mahal 1' }));
+    expect(field(/Uzunluk L/).value).toBe('10');
+    fireEvent.click(screen.getByRole('button', { name: 'Mahal 2' }));
+    expect(field(/Uzunluk L/).value).toBe('17');
+    const { totals } = projectTotals(currentRooms(useStore.getState()));
+    expect(totals).toEqual([expect.objectContaining({ cylinder: '40 L tüp', fill: '46 kg', count: 7 })]);
+  });
+
+  it('silinen mahal geri alınır', () => {
+    render(<App />);
+    fireEvent.click(screen.getByText('+ Mahal ekle'));
+    type(/Uzunluk L/, '17');
+    fireEvent.click(screen.getByText('Bu mahali sil'));
+    expect(useStore.getState().rooms).toHaveLength(1);
+    fireEvent.click(screen.getByText('Geri al'));
+    expect(field(/Uzunluk L/).value).toBe('17');
+    expect(useStore.getState().rooms).toHaveLength(2);
+  });
+
+  it('rapor bütün mahalleri ve toplamı içerir', () => {
+    render(<App />);
+    fireEvent.click(screen.getByText('+ Mahal ekle'));
+    act(() => void window.dispatchEvent(new Event('beforeprint')));
+    expect(document.querySelectorAll('.report')).toHaveLength(3);
+    expect(document.querySelector('.report')!.textContent).toMatch(/Toplam tüp/);
+  });
+});
+
+describe('proje dosyası', () => {
+  const data = () => {
+    const s = useStore.getState();
+    return { project: { ...emptyProject, name: 'P1' }, rooms: currentRooms(s), activeRoom: 1, scenarios: s.scenarios };
+  };
+
+  it('kaydedilen dosya aynı içerikle açılır', () => {
+    useStore.getState().addRoom();
+    useStore.getState().set({ L: 17 });
+    const json = serializeProject({ ...data(), activeRoom: 2 });
+    useStore.getState().newProject();
+    expect(useStore.getState().openProject(json)).toBeNull();
+    const s = useStore.getState();
+    expect(s.project.name).toBe('P1');
+    expect(s.input.L).toBe(17);
+    expect(s.rooms).toHaveLength(2);
+    expect(s.notices).toEqual([]);
+  });
+
+  it.each(['{', '[]', '{"format":"x"}', '{"format":"gazli-sondurme-proje","version":1,"rooms":[]}'])(
+    'geçersiz dosya formu değiştirmez: %s',
+    (json) => {
+      const before = useStore.getState().input;
+      expect(useStore.getState().openProject(json)).toMatch(/dosya/i);
+      expect(useStore.getState().input).toBe(before);
+    },
+  );
+
+  it('bozuk alanlar bildirilerek düzeltilir', () => {
+    const raw = JSON.parse(serializeProject(data())) as { rooms: { input: Record<string, unknown> }[] };
+    Object.assign(raw.rooms[0].input, { L: 'x', occupied: 'hayır', floorVoid: { heightM: 'a' }, customC: {} });
+    const r = parseProject(JSON.stringify(raw), initialInput);
+    if (!r.ok) throw new Error(r.error);
+    expect(r.data.rooms[0].input).toMatchObject({ L: 10, occupied: true });
+    expect(r.data.rooms[0].input.floorVoid).toBeUndefined();
+    expect(r.warnings).toHaveLength(4);
   });
 });

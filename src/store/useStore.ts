@@ -1,24 +1,22 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { hazardLabel, type CalcInput, type GasDef, type StandardId } from '../lib/calc';
+import { findGas } from '../lib/evaluate';
 import { gasList } from '../data/validate';
+import {
+  emptyProject,
+  MAX_ROOMS,
+  MAX_SCENARIOS,
+  parseProject,
+  sanitizeProject,
+  sanitizeRooms,
+  sanitizeScenarios,
+  type ProjectData,
+  type ProjectInfo,
+  type Room,
+  type Scenario,
+} from './projectFile';
 import { ACTIVE_STANDARDS, sanitizeInput, selectionForStandard } from './sanitize';
-
-export interface Scenario {
-  id: number;
-  label: string;
-  input: CalcInput;
-}
-
-/** Rapor başlığı bilgisi; hesaba girmez. */
-export interface ProjectInfo {
-  name: string;
-  client: string;
-  preparedBy: string;
-  revision: string;
-}
-
-export const emptyProject: ProjectInfo = { name: '', client: '', preparedBy: '', revision: '' };
 
 /** Varsayılan form durumu – testlerde sıfırlama için dışa açık. */
 export const initialInput: CalcInput = {
@@ -41,24 +39,20 @@ export const initialInput: CalcInput = {
   ventAirflowM3Min: 0,
 };
 
-/** Tek adımlık geri alma: işlemden önceki form ve senaryolar. */
-export interface UndoState {
-  message: string;
-  input: CalcInput;
-  scenarios: Scenario[];
-}
+const firstRoom = (): Room => ({ id: 1, name: 'Mahal 1', input: { ...initialInput } });
 
-export const MAX_SCENARIOS = 6;
+/** Tarayıcıda saklanan bölüm. `input`, seçili mahalin güncel girdisidir. */
+type Saved = ProjectData & { input: CalcInput };
 
-interface State {
-  input: CalcInput;
-  scenarios: Scenario[];
-  project: ProjectInfo;
+/** Tek adımlık geri alma: işlemden önceki proje. */
+export type UndoState = Saved & { message: string };
+
+interface State extends Saved {
   setProject: (p: Partial<ProjectInfo>) => void;
   discharged: boolean;
   /** Kayıtlı veride yapılan düzeltmeler (kullanıcıya gösterilir, saklanmaz). */
   notices: string[];
-  /** Form dışarıdan yenilendiğinde artar (sıfırla / senaryo yükle). */
+  /** Form dışarıdan yenilendiğinde artar (sıfırla / senaryo yükle / mahal değiştir). */
   formVersion: number;
   undo: UndoState | null;
   undoLast: () => void;
@@ -72,22 +66,40 @@ interface State {
   addScenario: () => void;
   removeScenario: (id: number) => void;
   loadScenario: (id: number) => void;
+  /** Seçili mahalin kopyasıyla yeni mahal açar. */
+  addRoom: () => void;
+  selectRoom: (id: number) => void;
+  renameRoom: (name: string) => void;
+  /** Seçili mahali siler; son mahal silinmez. */
+  removeRoom: () => void;
+  newProject: () => void;
+  /** Dosyadan proje açar; hata metni veya null döner. */
+  openProject: (json: string) => string | null;
   gasDef: () => GasDef;
 }
 
-/** Tarayıcıda saklanan bölüm. */
-type Saved = Pick<State, 'input' | 'scenarios' | 'project'>;
-
-function sanitizeProject(raw: unknown): ProjectInfo {
-  const r = (raw ?? {}) as Record<string, unknown>;
-  const text = (key: keyof ProjectInfo) => (typeof r[key] === 'string' ? r[key].slice(0, 120) : '');
-  return { name: text('name'), client: text('client'), preparedBy: text('preparedBy'), revision: text('revision') };
+/** Mahal listesi, seçili mahalin formdaki güncel girdisiyle. */
+export function currentRooms(s: Pick<Saved, 'rooms' | 'activeRoom' | 'input'>): Room[] {
+  return s.rooms.map((r) => (r.id === s.activeRoom ? { ...r, input: s.input } : r));
 }
+
+const saved = (s: Saved): Saved => ({
+  input: s.input,
+  rooms: currentRooms(s),
+  activeRoom: s.activeRoom,
+  scenarios: s.scenarios,
+  project: s.project,
+});
+
+/** Formu dışarıdan yenileyen işlemlerin ortak alanları. */
+const refreshed = (s: State) => ({ discharged: false, notices: [], formVersion: s.formVersion + 1 });
 
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
       input: { ...initialInput },
+      rooms: [firstRoom()],
+      activeRoom: 1,
       scenarios: [],
       project: emptyProject,
       setProject: (p) => set((s) => ({ project: { ...s.project, ...p } })),
@@ -96,17 +108,11 @@ export const useStore = create<State>()(
       formVersion: 0,
       undo: null,
       undoLast: () =>
-        set((s) =>
-          s.undo
-            ? {
-                input: s.undo.input,
-                scenarios: s.undo.scenarios,
-                undo: null,
-                notices: [],
-                formVersion: s.formVersion + 1,
-              }
-            : {},
-        ),
+        set((s) => {
+          if (!s.undo) return {};
+          const { message: _message, ...before } = s.undo;
+          return { ...refreshed(s), ...before, undo: null };
+        }),
       dismissUndo: () => set({ undo: null }),
       set: (p) =>
         set((s) => {
@@ -129,11 +135,9 @@ export const useStore = create<State>()(
       dismissNotices: () => set({ notices: [] }),
       reset: () =>
         set((s) => ({
-          undo: { message: 'Form sıfırlandı.', input: s.input, scenarios: s.scenarios },
+          ...refreshed(s),
+          undo: { ...saved(s), message: 'Form sıfırlandı.' },
           input: { ...initialInput },
-          discharged: false,
-          notices: [],
-          formVersion: s.formVersion + 1,
         })),
       toggleDischarge: () => set((s) => ({ discharged: !s.discharged })),
       addScenario: () =>
@@ -150,7 +154,7 @@ export const useStore = create<State>()(
             scenarios: [
               ...s.scenarios,
               {
-                id: Date.now(),
+                id: Math.max(Date.now(), ...s.scenarios.map((x) => x.id + 1)),
                 label: `${s.input.gasId} · ${s.input.standard} · ${hazardLabel(s.input.standard, s.input.hazard)} · ${s.input.L}×${s.input.W}×${s.input.H}m${vs ? ` +${vs}` : ''}`,
                 input: { ...s.input },
               },
@@ -159,7 +163,7 @@ export const useStore = create<State>()(
         }),
       removeScenario: (id) =>
         set((s) => ({
-          undo: { message: 'Senaryo silindi.', input: s.input, scenarios: s.scenarios },
+          undo: { ...saved(s), message: 'Senaryo silindi.' },
           scenarios: s.scenarios.filter((x) => x.id !== id),
         })),
       loadScenario: (id) =>
@@ -168,33 +172,97 @@ export const useStore = create<State>()(
           if (!found) return {};
           const { input, warnings } = sanitizeInput(found.input, initialInput);
           return {
-            undo: { message: 'Senaryo forma yüklendi.', input: s.input, scenarios: s.scenarios },
+            ...refreshed(s),
+            undo: { ...saved(s), message: 'Senaryo forma yüklendi.' },
             input,
             notices: warnings,
-            formVersion: s.formVersion + 1,
           };
         }),
-      gasDef: () => {
-        const { gasId } = get().input;
-        const gas = gasList.find((g) => g.id === gasId);
-        if (!gas) throw new Error(`Bilinmeyen gaz: ${gasId}`);
-        return gas;
+      addRoom: () =>
+        set((s) => {
+          if (s.rooms.length >= MAX_ROOMS) return {};
+          const id = Math.max(...s.rooms.map((r) => r.id)) + 1;
+          const names = new Set(s.rooms.map((r) => r.name));
+          let n = s.rooms.length + 1;
+          while (names.has(`Mahal ${n}`)) n++;
+          const input = { ...s.input };
+          return {
+            ...refreshed(s),
+            rooms: [...currentRooms(s), { id, name: `Mahal ${n}`, input }],
+            activeRoom: id,
+            input,
+          };
+        }),
+      selectRoom: (id) =>
+        set((s) => {
+          const room = s.rooms.find((r) => r.id === id);
+          if (!room || id === s.activeRoom) return {};
+          return { ...refreshed(s), rooms: currentRooms(s), activeRoom: id, input: room.input };
+        }),
+      renameRoom: (name) =>
+        set((s) => ({ rooms: s.rooms.map((r) => (r.id === s.activeRoom ? { ...r, name: name.slice(0, 120) } : r)) })),
+      removeRoom: () =>
+        set((s) => {
+          if (s.rooms.length < 2) return {};
+          const i = s.rooms.findIndex((r) => r.id === s.activeRoom);
+          const rooms = s.rooms.filter((r) => r.id !== s.activeRoom);
+          const next = rooms[Math.max(0, i - 1)];
+          return {
+            ...refreshed(s),
+            undo: { ...saved(s), message: `${s.rooms[i].name || 'Mahal'} silindi.` },
+            rooms,
+            activeRoom: next.id,
+            input: next.input,
+          };
+        }),
+      newProject: () =>
+        set((s) => {
+          const room = firstRoom();
+          return {
+            ...refreshed(s),
+            undo: { ...saved(s), message: 'Yeni proje açıldı.' },
+            project: emptyProject,
+            scenarios: [],
+            rooms: [room],
+            activeRoom: room.id,
+            input: room.input,
+          };
+        }),
+      openProject: (json) => {
+        const parsed = parseProject(json, initialInput);
+        if (!parsed.ok) return parsed.error;
+        const { data, warnings } = parsed;
+        set((s) => ({
+          ...refreshed(s),
+          undo: { ...saved(s), message: 'Proje dosyası açıldı.' },
+          ...data,
+          input: data.rooms.find((r) => r.id === data.activeRoom)!.input,
+          notices: warnings,
+        }));
+        return null;
       },
+      gasDef: () => findGas(get().input.gasId),
     }),
     {
       name: 'gazli-sondurme-hesap-v1',
       version: 1,
       // Sürüm 0 kayıtları da merge içinde doğrulanır; alan yapısı aynıdır.
       migrate: (persisted) => persisted as Saved,
-      partialize: (s): Saved => ({ input: s.input, scenarios: s.scenarios, project: s.project }),
+      partialize: (s): Saved => saved(s),
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<Saved>;
         const { input, warnings } = sanitizeInput(p.input ?? {}, initialInput);
+        // 1.1.0 ve öncesinde mahal listesi yoktur: formdaki girdi ilk mahal olur.
+        const restored = sanitizeRooms(p.rooms, initialInput).rooms;
+        const index = Array.isArray(p.rooms) ? p.rooms.findIndex((r) => r?.id === p.activeRoom) : -1;
+        const rooms = restored.length > 0 ? restored : [{ ...firstRoom(), input }];
         return {
           ...current,
           input,
           notices: warnings,
-          scenarios: Array.isArray(p.scenarios) ? p.scenarios : [],
+          rooms,
+          activeRoom: (rooms[index] ?? rooms[0]).id,
+          scenarios: sanitizeScenarios(p.scenarios),
           project: sanitizeProject(p.project),
         };
       },
@@ -202,4 +270,5 @@ export const useStore = create<State>()(
   ),
 );
 
-export { gasList };
+export { gasList, emptyProject, MAX_ROOMS, MAX_SCENARIOS };
+export type { ProjectInfo, Room, Scenario };

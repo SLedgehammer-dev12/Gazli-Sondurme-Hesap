@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import CylinderCard from './components/CylinderCard';
 import { AppErrorBoundary } from './components/ErrorBoundaries';
-import GasCard, { gasRef, STANDARDS } from './components/GasCard';
+import GasCard from './components/GasCard';
 import { FormValidityContext } from './components/NumberField';
 import ProjectCard from './components/ProjectCard';
-import ReportView from './components/ReportView';
-import ResultDetails, { calcSteps } from './components/ResultDetails';
+import ProjectSummary from './components/ProjectSummary';
+import ProjectReport from './components/ProjectReport';
+import ResultDetails from './components/ResultDetails';
 import ResultSummary from './components/ResultSummary';
 import RoomCard from './components/RoomCard';
 import ScenarioTable from './components/ScenarioTable';
@@ -16,10 +17,10 @@ import Toast from './components/Toast';
 import { evaluate, verdict } from './lib/evaluate';
 import { checkForUpdate, type UpdateInfo } from './lib/update';
 import { APP_VERSION } from './lib/version';
-import { MAX_SCENARIOS, useStore } from './store/useStore';
+import { currentRooms, MAX_SCENARIOS, useStore } from './store/useStore';
 import './index.css';
 
-type TabId = '3d' | 'hesap' | 'senaryo';
+type TabId = '3d' | 'hesap' | 'senaryo' | 'proje';
 
 function UpdateNotice({ update }: { update: UpdateInfo }) {
   return (
@@ -80,7 +81,11 @@ function AppInner() {
     reset,
     scenarios,
     project,
-    setProject,
+    rooms: storedRooms,
+    activeRoom,
+    selectRoom,
+    renameRoom,
+    removeRoom,
     addScenario,
     removeScenario,
     loadScenario,
@@ -91,6 +96,11 @@ function AppInner() {
     dismissUndo,
   } = useStore();
   const ev = useMemo(() => evaluate(input), [input]);
+  const rooms = useMemo(
+    () => currentRooms({ rooms: storedRooms, activeRoom, input }),
+    [storedRooms, activeRoom, input],
+  );
+  const roomName = rooms.find((r) => r.id === activeRoom)?.name ?? '';
   const [tab, setTab] = useState<TabId>('3d');
 
   // Okunamayan alan varsa eski değerle sonuç gösterilmez.
@@ -177,9 +187,16 @@ function AppInner() {
               <a href="#sec5">5 3D</a>
             </nav>
 
-            <ProjectCard project={project} setProject={setProject} />
+            <ProjectCard />
             <GasCard input={input} gas={ev.gas} set={set} setStandard={setStandard} />
-            <RoomCard input={input} gas={ev.gas} set={set} />
+            <RoomCard
+              name={roomName}
+              onRename={renameRoom}
+              onRemove={rooms.length > 1 ? removeRoom : undefined}
+              input={input}
+              gas={ev.gas}
+              set={set}
+            />
             <CylinderCard ev={ev} set={set} />
           </div>
 
@@ -199,7 +216,7 @@ function AppInner() {
             <section id="sec5" className="card workpanel" aria-label="3D, hesap ve senaryolar">
               <Tabs<TabId>
                 label="Sonuç görünümleri"
-                active={tab}
+                active={tab === 'proje' && rooms.length < 2 ? '3d' : tab}
                 onChange={setTab}
                 tabs={[
                   {
@@ -236,6 +253,15 @@ function AppInner() {
                       />
                     ),
                   },
+                  ...(rooms.length > 1
+                    ? [
+                        {
+                          id: 'proje' as const,
+                          label: `Proje özeti (${rooms.length} mahal)`,
+                          content: <ProjectSummary rooms={rooms} onSelect={selectRoom} />,
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </section>
@@ -276,28 +302,15 @@ function AppInner() {
       </button>
 
       {undo && <Toast message={undo.message} onUndo={undoLast} onClose={dismissUndo} />}
-      {printing &&
-        (shown ? (
-          <ReportView
-            project={project}
-            scenarios={scenarios}
-            input={input}
-            gas={shown.gas}
-            standardLabel={STANDARDS.find((s) => s.id === input.standard)?.title ?? input.standard}
-            gasRefLabel={gasRef(shown.gas, input.standard)}
-            steps={calcSteps(input, shown)}
-            result={shown.result}
-            cylOptions={shown.options}
-            cylCount={shown.count}
-            cylSelectedLabel={shown.cylinder.label}
-            generatedAt={new Date().toLocaleString('tr-TR')}
-          />
-        ) : (
-          <div className="report">
-            <h1>Gazlı Söndürme Hesap Raporu</h1>
-            <p>Rapor oluşturulamadı: {problems.map((p) => p.message).join('; ') || (!ev.ok && ev.error)}</p>
-          </div>
-        ))}
+      {printing && (
+        <ProjectReport
+          project={project}
+          rooms={rooms}
+          activeRoom={activeRoom}
+          scenarios={scenarios}
+          activeError={problems.map((p) => p.message).join('; ') || null}
+        />
+      )}
     </FormValidityContext.Provider>
   );
 }

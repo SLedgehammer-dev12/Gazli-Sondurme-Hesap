@@ -9,7 +9,14 @@ import { sanitizeInput } from '../src/store/sanitize';
 import { initialInput, useStore } from '../src/store/useStore';
 
 beforeEach(() => {
-  useStore.setState({ input: { ...initialInput }, scenarios: [], discharged: false, notices: [] });
+  useStore.setState({
+    input: { ...initialInput },
+    rooms: [{ id: 1, name: 'Mahal 1', input: { ...initialInput } }],
+    activeRoom: 1,
+    scenarios: [],
+    discharged: false,
+    notices: [],
+  });
 });
 
 const field = (name: RegExp) => screen.getByLabelText<HTMLInputElement>(name);

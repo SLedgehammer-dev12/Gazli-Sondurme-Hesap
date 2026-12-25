@@ -9,7 +9,13 @@ import App from '../src/App';
 import { initialInput, useStore } from '../src/store/useStore';
 
 beforeEach(() => {
-  useStore.setState({ input: { ...initialInput }, scenarios: [], discharged: false });
+  useStore.setState({
+    input: { ...initialInput },
+    rooms: [{ id: 1, name: 'Mahal 1', input: { ...initialInput } }],
+    activeRoom: 1,
+    scenarios: [],
+    discharged: false,
+  });
 });
 
 afterEach(() => {

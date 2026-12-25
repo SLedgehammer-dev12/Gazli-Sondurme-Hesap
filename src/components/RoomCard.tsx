@@ -55,20 +55,35 @@ function VoidEditor({
 }
 
 interface Props {
+  name: string;
+  /** Tek mahal varsa verilmez. */
+  onRemove?: () => void;
+  onRename: (name: string) => void;
   input: CalcInput;
   gas: GasDef;
   set: (p: Partial<CalcInput>) => void;
 }
 
 /** Mahal: insan bulunması, ölçüler, ortam koşulları, boşluklar ve sızdırmazlık. */
-export default function RoomCard({ input, gas, set }: Props) {
+export default function RoomCard({ name, onRename, onRemove, input, gas, set }: Props) {
   const minHold = minHoldTimeMin(input.hazard);
   const gross = volumeBreakdown(input);
   const grossM3 = gross.room + gross.floor + gross.ceil;
 
   return (
     <section id="sec2" className="card">
-      <h2>2 · Mahal</h2>
+      <div className="projecthead">
+        <h2>2 · Mahal</h2>
+        {onRemove && (
+          <button type="button" className="ghost small" onClick={onRemove}>
+            Bu mahali sil
+          </button>
+        )}
+      </div>
+      <label className="field">
+        <span>Mahal adı</span>
+        <input type="text" maxLength={120} value={name} onChange={(e) => onRename(e.target.value)} />
+      </label>
       <fieldset className="choice">
         <legend>Mahalde insan bulunur mu?</legend>
         {([true, false] as const).map((yes) => (
