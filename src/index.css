@@ -384,6 +384,13 @@ button.small {
 .report .compare th {
   width: auto;
 }
+/* kâğıtta yatay kaydırma yoktur: sütunlar sayfaya sığsın */
+.report .compare td {
+  white-space: normal;
+}
+.report .compare th[scope='row'] {
+  min-width: 0;
+}
 .report-project {
   margin-top: 12px;
 }

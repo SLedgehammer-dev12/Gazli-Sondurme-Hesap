@@ -6,9 +6,15 @@ export function netVolume(r: RoomInput): number {
   return Math.max(0, b.room + b.floor + b.ceil - Math.max(0, r.deductM3));
 }
 
-/** Hacim dökümü (m³): boşluk tabanı oda ile aynı (L×W) sayılır. */
+/** Taban alanı (m²): dikdörtgen, L biçimli mahalde eksik köşe çıkarılır. */
+export function floorAreaM2(r: Pick<RoomInput, 'L' | 'W' | 'notch'>): number {
+  const missing = r.notch ? r.notch.l * r.notch.w : 0;
+  return Math.max(0, Math.max(0, r.L) * Math.max(0, r.W) - missing);
+}
+
+/** Hacim dökümü (m³): boşluk tabanı oda ile aynı sayılır. */
 export function volumeBreakdown(r: RoomInput): { room: number; floor: number; ceil: number } {
-  const area = Math.max(0, r.L) * Math.max(0, r.W);
+  const area = floorAreaM2(r);
   const room = area * Math.max(0, r.H);
   const floor = r.floorVoid?.protected && r.floorVoid.heightM > 0 ? area * r.floorVoid.heightM : 0;
   const ceil = r.ceilingVoid?.protected && r.ceilingVoid.heightM > 0 ? area * r.ceilingVoid.heightM : 0;

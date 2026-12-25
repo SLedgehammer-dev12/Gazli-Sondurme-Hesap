@@ -221,6 +221,31 @@ export function co2VentAreaM2(rateKgMin: number, strengthPa: number): number {
   return (239 * rateKgMin) / Math.sqrt(strengthPa / 1000) / 1e6;
 }
 
+/**
+ * İnert gazda serbest tahliye alanı (m²). En yüksek debiyle mahale giren gaz hacmi, izin verilen
+ * basınç farkında kapaktan çıkmalıdır:
+ *   A = ṁ·S·√(ρ/P)
+ * Kapaktan çıkan karışım için hava ve tasarım karışımının yoğun olanı alınır (büyük alan verir).
+ * FIA kılavuzunun iki sayısal örneğiyle karşılaştırılmıştır; ISO 21805 hesabının yerine geçmez.
+ *
+ * @param flowKgS en yüksek kütle debisi
+ * @param S gazın mahal sıcaklığındaki özgül hacmi (deniz seviyesi, m³/kg)
+ * @param pressureFactor yerel basınç / deniz seviyesi basıncı
+ */
+export function inertVentAreaM2(
+  flowKgS: number,
+  S: number,
+  designC: number,
+  tempC: number,
+  strengthPa: number,
+  pressureFactor = 1,
+): number {
+  const air = airDensityKgM3(tempC);
+  const mixture = (designC / S + (100 - designC) * air) / 100;
+  const density = Math.max(air, mixture) * pressureFactor;
+  return ((flowKgS * S) / pressureFactor) * Math.sqrt(density / strengthPa);
+}
+
 export interface Advisory {
   level: 'ok' | 'uyari' | 'risk';
   message: string;

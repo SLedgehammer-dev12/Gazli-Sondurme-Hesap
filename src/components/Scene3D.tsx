@@ -8,10 +8,11 @@ import type { GasCategory, NozzleDef } from '../lib/calc';
 import {
   buildPipePlan,
   doorLayout,
-  nozzleLayout,
+  roomNozzles,
   nozzleLevels,
   nozzleTiers,
   sectionPlane,
+  type Corner,
   type SectionAxis,
   type V3,
 } from '../lib/scene/geometry';
@@ -23,6 +24,7 @@ import {
   roofLayout,
   roomLayout,
   storeRoomLayout,
+  withoutCorner,
   type SceneDims,
   type RoomKind,
   type SceneView,
@@ -76,6 +78,8 @@ export interface Scene3DProps {
   L: number;
   W: number;
   H: number;
+  /** L biçimli mahalin eksik köşesi */
+  corner?: Corner;
   floorH: number;
   ceilH: number;
   floorOn: boolean;
@@ -203,7 +207,17 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
   }, []);
 
   const { roomKind } = p;
-  const room = useMemo(() => roomLayout(roomKind, l, w, h), [roomKind, l, w, h]);
+  const cornerL = p.corner?.l ?? 0;
+  const cornerW = p.corner?.w ?? 0;
+  const corner = useMemo(
+    () => (cornerL > 0 && cornerL < l && cornerW > 0 && cornerW < w ? { l: cornerL, w: cornerW } : undefined),
+    [cornerL, cornerW, l, w],
+  );
+  const { nozzles: grid, mainZ } = useMemo(
+    () => roomNozzles(l, w, corner, NOZZLE.maxAreaM2, NOZZLE.maxSpacingM),
+    [l, w, corner],
+  );
+  const room = useMemo(() => withoutCorner(roomLayout(roomKind, l, w, h), l, w, corner), [roomKind, l, w, h, corner]);
   const shape = cylinderShape(p.cylId);
   const riserX = -(l / 2 + wt + 0.16);
   const bank = useMemo(() => bankLayout(p.cylCount, shape, w, riserX, y0), [p.cylCount, shape, w, riserX, y0]);
@@ -215,7 +229,6 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
 
   const { floorOn, ceilOn } = p;
   const layers = useMemo(() => {
-    const grid = nozzleLayout(l, w, NOZZLE.maxAreaM2, NOZZLE.maxSpacingM);
     return [
       { yBottom: y0, h: fh, on: floorOn },
       { yBottom: roomBottom, h, on: true },
@@ -232,10 +245,10 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
           points: grid.flatMap(([nx, nz]) => levels.map((y): V3 => [nx, y, nz])),
         };
       });
-  }, [l, w, h, fh, ch, y0, roomBottom, floorOn, ceilOn]);
+  }, [grid, h, fh, ch, y0, roomBottom, floorOn, ceilOn]);
   const pipes = useMemo(
-    () => buildPipePlan({ riserX, manifoldY: bank.manifoldY, layers }),
-    [riserX, bank.manifoldY, layers],
+    () => buildPipePlan({ riserX, manifoldY: bank.manifoldY, layers, mainZ }),
+    [riserX, bank.manifoldY, layers, mainZ],
   );
   const nozzles = useMemo(() => {
     const pts = layers.flatMap((x) => x.points);
@@ -266,8 +279,9 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
         rows: p.equipment ? room.rows : [],
         unitD: room.unitD,
         store,
+        corner,
       }),
-    [l, w, h, wt, p.occupied, roomBottom, groundY, door, p.equipment, room, store],
+    [l, w, h, wt, p.occupied, roomBottom, groundY, door, p.equipment, room, store, corner],
   );
   const inside = p.people && people.some((x) => x.path.length > 1);
   const { onInside } = p;
@@ -316,6 +330,7 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
         alarm={p.discharged}
         doorOpen={p.discharged && !p.gasOn}
         door={door}
+        corner={corner}
         ventAreaM2={p.ventAreaM2}
         kit={kit}
       />
@@ -331,6 +346,7 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
           <GasCloud
             key={x.yBottom}
             nozzles={x.points}
+            corner={corner}
             l={l}
             w={w}
             h={x.h}

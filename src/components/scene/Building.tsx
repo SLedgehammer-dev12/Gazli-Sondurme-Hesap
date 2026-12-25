@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { DoorOpening, V3 } from '../../lib/scene/geometry';
+import type { Corner, DoorOpening, V3 } from '../../lib/scene/geometry';
 import { roofLayout, spread } from '../../lib/scene/layout';
 import { Instances, useDisposable, type Kit, type Placement } from './Instances';
 import Roof from './Roof';
@@ -26,6 +26,8 @@ export interface BuildingProps {
   /** Tahliye sırasında kapı açık */
   doorOpen: boolean;
   door: DoorOpening | null;
+  /** L biçimli mahalin eksik köşesi: dolu blok olarak çizilir */
+  corner?: Corner;
   ventAreaM2: number;
   kit: Kit;
 }
@@ -46,6 +48,7 @@ export default function Building(b: BuildingProps) {
     alarm,
     doorOpen,
     door,
+    corner,
     kit,
   } = b;
   const y0 = -total / 2;
@@ -118,6 +121,9 @@ export default function Building(b: BuildingProps) {
   const vent = Math.min(1.2, roomH * 0.35, Math.max(0.2, Math.sqrt(Math.max(0, b.ventAreaM2))));
   const ventY = roomTop - 0.15 - vent / 2;
   const cast = closed;
+  // arka duvardaki parçalar eksik köşenin solunda kalır
+  const backRight = corner ? l / 2 - corner.l : l / 2;
+  const ventX = Math.max(-l / 2 + vent / 2, Math.min(-l / 4, backRight - vent / 2 - 0.1));
 
   return (
     <>
@@ -134,7 +140,7 @@ export default function Building(b: BuildingProps) {
       <CutAway point={[0, 0, -w / 2 - t]} normal={[0, 0, -1]} closed={closed}>
         <Box p={[0, 0, -w / 2 - t / 2]} s={[l + 2 * t, total, t]} mat={wallMat} kit={kit} cast={cast} />
         <Box p={[0, roomBottom + 0.05, -w / 2 + 0.006]} s={[l, 0.1, 0.012]} mat={res.skirting} kit={kit} />
-        <group position={[-l / 4, ventY, -w / 2 - t / 2]}>
+        <group position={[ventX, ventY, -w / 2 - t / 2]}>
           <Box p={[0, 0, 0]} s={[vent + 0.08, vent + 0.08, t + 0.04]} mat={kit.dark} kit={kit} />
           {[0, 1, 2, 3, 4].map((i) => (
             <mesh
@@ -147,8 +153,22 @@ export default function Building(b: BuildingProps) {
             />
           ))}
         </group>
-        <Beacon p={[l / 4, roomTop - Math.min(0.45, roomH * 0.2), -w / 2 + 0.05]} on={alarm} kit={kit} />
+        <Beacon
+          p={[Math.min(l / 4, backRight - 0.2), roomTop - Math.min(0.45, roomH * 0.2), -w / 2 + 0.05]}
+          on={alarm}
+          kit={kit}
+        />
       </CutAway>
+
+      {corner && (
+        <Box
+          p={[l / 2 - corner.l / 2, 0, -w / 2 + corner.w / 2]}
+          s={[corner.l, total, corner.w]}
+          mat={wallMat}
+          kit={kit}
+          cast={cast}
+        />
+      )}
 
       {/* sol duvar (−X): boru geçişi */}
       <CutAway point={[-l / 2 - t, 0, 0]} normal={[-1, 0, 0]} closed={closed}>

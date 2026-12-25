@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import App from '../src/App';
 import { trText } from '../src/lib/format';
 import { parseProject, serializeProject } from '../src/store/projectFile';
-import { projectTotals } from '../src/components/ProjectSummary';
+import { projectBanks } from '../src/lib/banks';
 import { currentRooms, emptyProject, initialInput, MAX_SCENARIOS, useStore } from '../src/store/useStore';
 
 beforeEach(() => {
@@ -131,8 +131,8 @@ describe('birden çok mahal', () => {
     expect(field(/Uzunluk L/).value).toBe('10');
     fireEvent.click(screen.getByRole('button', { name: 'Mahal 2' }));
     expect(field(/Uzunluk L/).value).toBe('17');
-    const { totals } = projectTotals(currentRooms(useStore.getState()));
-    expect(totals).toEqual([expect.objectContaining({ cylinder: '40 L tüp', fill: '46 kg', count: 7 })]);
+    const { totals } = projectBanks(currentRooms(useStore.getState()));
+    expect(totals).toEqual([expect.objectContaining({ main: 7, reserve: 0 })]);
   });
 
   it('silinen mahal geri alınır', () => {
@@ -158,7 +158,13 @@ describe('birden çok mahal', () => {
 describe('proje dosyası', () => {
   const data = () => {
     const s = useStore.getState();
-    return { project: { ...emptyProject, name: 'P1' }, rooms: currentRooms(s), activeRoom: 1, scenarios: s.scenarios };
+    return {
+      project: { ...emptyProject, name: 'P1' },
+      rooms: currentRooms(s),
+      activeRoom: 1,
+      scenarios: s.scenarios,
+      reserve: s.reserve,
+    };
   };
 
   it('kaydedilen dosya aynı içerikle açılır', () => {

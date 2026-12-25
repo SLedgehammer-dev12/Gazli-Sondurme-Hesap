@@ -72,7 +72,7 @@ export function evaluate(input: CalcInput): Evaluation {
 }
 
 /** Yalnız insan güvenliği sonucudur; sistemin uygun olduğu anlamına gelmez. */
-const VERDICT: Record<SafetyLevel, { icon: string; short: string; text: string }> = {
+export const VERDICT: Record<SafetyLevel, { icon: string; short: string; text: string }> = {
   ok: { icon: '✓', short: 'Sınırların içinde', text: 'İnsan güvenliği: gaz sınırların içinde' },
   uyari: { icon: '!', short: 'Önlem gerekli', text: 'İnsan güvenliği: önlem gerekli' },
   risk: { icon: '✕', short: 'Kullanılamaz', text: 'İnsan güvenliği: mahalde insan varken kullanılamaz' },

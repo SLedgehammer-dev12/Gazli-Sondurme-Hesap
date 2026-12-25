@@ -86,6 +86,9 @@ function AppInner() {
     selectRoom,
     renameRoom,
     removeRoom,
+    setBank,
+    setReserve,
+    reserve,
     addScenario,
     removeScenario,
     loadScenario,
@@ -116,6 +119,7 @@ function AppInner() {
   }, []);
   const validity = useMemo(() => ({ report: reportField, formVersion }), [reportField, formVersion]);
   const problems = Object.entries(fieldErrors).map(([id, message]) => ({ id, message }));
+  const invalidRoom = problems.length > 0 ? activeRoom : null;
   /** Ekrandaki alanlarla tutarlı, geçerli sonuç; yoksa null. */
   const shown = problems.length === 0 && ev.ok ? ev : null;
 
@@ -190,7 +194,7 @@ function AppInner() {
               <a href="#sec5">5 3D</a>
             </nav>
 
-            <ProjectCard />
+            <ProjectCard invalidRoom={invalidRoom} />
             <GasCard input={input} gas={ev.gas} set={set} setStandard={setStandard} />
             <RoomCard
               name={roomName}
@@ -261,7 +265,14 @@ function AppInner() {
                         {
                           id: 'proje' as const,
                           label: `Proje özeti (${rooms.length} mahal)`,
-                          content: <ProjectSummary rooms={rooms} onSelect={selectRoom} />,
+                          content: (
+                            <ProjectSummary
+                              rooms={rooms}
+                              reserve={reserve}
+                              invalidRoom={invalidRoom}
+                              actions={{ select: selectRoom, setBank, setReserve }}
+                            />
+                          ),
                         },
                       ]
                     : []),
@@ -311,6 +322,7 @@ function AppInner() {
           rooms={rooms}
           activeRoom={activeRoom}
           scenarios={scenarios}
+          reserve={reserve}
           activeError={problems.map((p) => p.message).join('; ') || null}
         />
       )}

@@ -20,7 +20,7 @@ function download(content: string, type: string, name: string) {
 }
 
 /** Proje bilgisi, dosyası ve mahal listesi. Bilgiler rapora yazılır, hesaba girmez. */
-export default function ProjectCard() {
+export default function ProjectCard({ invalidRoom }: { invalidRoom: number | null }) {
   const { project, setProject, rooms, activeRoom, addRoom, selectRoom, newProject, openProject } = useStore();
   const [infoOpen, setInfoOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +33,7 @@ export default function ProjectCard() {
       rooms: currentRooms(s),
       activeRoom: s.activeRoom,
       scenarios: s.scenarios,
+      reserve: s.reserve,
     });
     download(json, 'application/json', projectFileName(s.project));
   };
@@ -40,7 +41,7 @@ export default function ProjectCard() {
   const saveTable = () => {
     const s = useStore.getState();
     const name = projectFileName(s.project).replace(/\.json$/, '.csv');
-    download(projectCsv(currentRooms(s)), 'text/csv;charset=utf-8', name);
+    download(projectCsv(currentRooms(s), invalidRoom), 'text/csv;charset=utf-8', name);
   };
 
   const open = async (file: File | undefined) => {

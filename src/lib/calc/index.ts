@@ -1,11 +1,19 @@
 import { calcHalocarbon } from './halocarbon';
 import { calcInert } from './inert';
 import { calcCO2 } from './co2';
-import { MAX_ALTITUDE_M, MAX_TEMP_C, MIN_TEMP_C, netVolume } from './corrections';
+import {
+  altitudeFactor,
+  MAX_ALTITUDE_M,
+  MAX_TEMP_C,
+  MIN_TEMP_C,
+  netVolume,
+  REFERENCE_TEMP_C,
+  specificVolume,
+} from './corrections';
 import { designValue } from './design';
-import { co2VentAreaM2, dischargeTimeS, ventAreaM2 } from './engineering';
+import { co2VentAreaM2, dischargeTimeS, inertVentAreaM2, ventAreaM2 } from './engineering';
 import { holdTime } from './holdTime';
-import type { CalcInput, CalcResult, GasDef } from './types';
+import type { CalcInput, CalcResult, GasDef, StandardId } from './types';
 
 export * from './types';
 export {
@@ -14,6 +22,7 @@ export {
   quantityAltitudeFactor,
   specificVolume,
   volumeBreakdown,
+  floorAreaM2,
   inertLimitsAtAltitude,
   MAX_ALTITUDE_M,
   ALTITUDE_CORRECTION_THRESHOLD_M,
@@ -30,6 +39,7 @@ export { cylinderOptions, DEFAULT_FILL_DENSITY, selectedCylinder, type CylinderO
 export {
   dischargeTimeS,
   ventAreaM2,
+  inertVentAreaM2,
   holdTimeAdvisory,
   isCo2Deep,
   minHoldTimeMin,
@@ -58,13 +68,50 @@ export { fuelLabel, fuelOptions, INERTING, OTHER_FUEL, type FuelValue } from './
 export { DEFAULT_LEAK_EXPONENT, interfaceHoldTimeS, mixedHoldTimeS, type HoldTimeParams } from './holdTime';
 export { climateImpact, type ClimateImpact } from './fgas';
 export { buildCalcSteps, type CalcStep } from './steps';
-import { fuelLabel, INERTING } from './fuels';
-import type { HazardDef, StandardId } from './types';
-import { hazardList } from '../../data/validate';
+export { hazardDef, hazardLabel, hazardsForStandard, hazardText, safetyFactorFor } from './hazards';
 
 /** Bir standarda tabi gazları listeler (standart → gaz filtrelemesi). */
 export function gasesForStandard(all: GasDef[], std: StandardId): GasDef[] {
   return all.filter((g) => g.standards.includes(std));
+}
+
+/** Yalnız CO₂ hesabına giren alanlar. */
+function checkCo2Fields(input: CalcInput): void {
+  if (input.openingAreaM2 !== undefined && (!Number.isFinite(input.openingAreaM2) || input.openingAreaM2 < 0)) {
+    throw new Error('Açıklık alanı sonlu ve ≥ 0 olmalı');
+  }
+  if (input.openingHeightM !== undefined && (!Number.isFinite(input.openingHeightM) || input.openingHeightM < 0)) {
+    throw new Error('Açıklık kotu sonlu ve ≥ 0 olmalı');
+  }
+  if (
+    input.ventAirflowM3Min !== undefined &&
+    (!Number.isFinite(input.ventAirflowM3Min) || input.ventAirflowM3Min < 0)
+  ) {
+    throw new Error('Havalandırma debisi sonlu ve ≥ 0 olmalı');
+  }
+  if ((input.openingAreaM2 ?? 0) > 0 && (input.openingHeightM ?? 0) > input.H) {
+    throw new Error('Açıklık kotu mahal yüksekliğinden büyük olamaz');
+  }
+}
+
+/** Tutma süresi ve inert gaz tahliyesi alanları. */
+function checkHoldFields(input: CalcInput, gas: GasDef): void {
+  if (input.leakAreaCm2 !== undefined && !(input.leakAreaCm2 > 0 && Number.isFinite(input.leakAreaCm2))) {
+    throw new Error('Ölçülen kaçak alanı pozitif olmalı');
+  }
+  if (input.leakExponent !== undefined && !(input.leakExponent >= 0.5 && input.leakExponent <= 1)) {
+    throw new Error('Kaçak akış üssü n 0,5 ile 1 arasında olmalı');
+  }
+  if (input.protectedHeightM !== undefined && !(input.protectedHeightM > 0 && input.protectedHeightM <= input.H)) {
+    throw new Error('Korunan yükseklik sıfırdan büyük olmalı ve mahal yüksekliğini aşmamalı');
+  }
+  if (
+    gas.category === 'inert' &&
+    input.peakFlowPct !== undefined &&
+    !(input.peakFlowPct > 0 && input.peakFlowPct <= 100)
+  ) {
+    throw new Error('En yüksek debi %0–100 aralığında olmalı');
+  }
 }
 
 /**
@@ -85,6 +132,9 @@ export function calculate(input: CalcInput, gas: GasDef, perCylinder?: number): 
   ) {
     throw new Error('Mahal ölçüleri (L, W, H) sonlu ve pozitif olmalı');
   }
+  if (input.notch && !(input.notch.l > 0 && input.notch.l < input.L && input.notch.w > 0 && input.notch.w < input.W)) {
+    throw new Error('Eksik köşenin boyu ve eni sıfırdan büyük, mahalin uzunluk ve genişliğinden küçük olmalı');
+  }
   if (!Number.isFinite(input.deductM3) || input.deductM3 < 0) {
     throw new Error('Geçirimsiz hacim (deductM3) sonlu ve ≥ 0 olmalı');
   }
@@ -100,37 +150,23 @@ export function calculate(input: CalcInput, gas: GasDef, perCylinder?: number): 
   if (!Number.isFinite(input.altitudeM) || input.altitudeM < 0 || input.altitudeM > MAX_ALTITUDE_M) {
     throw new Error(`Rakım 0…${MAX_ALTITUDE_M} m aralığında olmalı`);
   }
-  if (input.openingAreaM2 !== undefined && (!Number.isFinite(input.openingAreaM2) || input.openingAreaM2 < 0)) {
-    throw new Error('Açıklık alanı sonlu ve ≥ 0 olmalı');
-  }
-  if (input.openingHeightM !== undefined && (!Number.isFinite(input.openingHeightM) || input.openingHeightM < 0)) {
-    throw new Error('Açıklık kotu sonlu ve ≥ 0 olmalı');
-  }
-  if (
-    input.ventAirflowM3Min !== undefined &&
-    (!Number.isFinite(input.ventAirflowM3Min) || input.ventAirflowM3Min < 0)
-  ) {
-    throw new Error('Havalandırma debisi sonlu ve ≥ 0 olmalı');
-  }
   for (const [name, v] of [
     ['Yükseltilmiş döşeme', input.floorVoid],
     ['Asma tavan', input.ceilingVoid],
   ] as const) {
     if (v && (!Number.isFinite(v.heightM) || v.heightM < 0)) throw new Error(`${name} yüksekliği sonlu ve ≥ 0 olmalı`);
   }
-  if ((input.openingAreaM2 ?? 0) > 0 && (input.openingHeightM ?? 0) > input.H) {
-    throw new Error('Açıklık kotu mahal yüksekliğinden büyük olamaz');
+  // Formda gizli olan alanlar başka gazın hesabını engellemez.
+  if (gas.category === 'co2') checkCo2Fields(input);
+  else checkHoldFields(input, gas);
+  if (input.holdTimeMin !== undefined && !(input.holdTimeMin > 0 && Number.isFinite(input.holdTimeMin))) {
+    throw new Error('Hedef tutma süresi pozitif olmalı');
   }
-  if (input.leakAreaCm2 !== undefined && !(input.leakAreaCm2 > 0 && Number.isFinite(input.leakAreaCm2))) {
-    throw new Error('Ölçülen kaçak alanı pozitif olmalı');
-  }
-  if (input.leakExponent !== undefined && !(input.leakExponent >= 0.5 && input.leakExponent <= 1)) {
-    throw new Error('Kaçak akış üssü n 0,5 ile 1 arasında olmalı');
-  }
-  if (input.protectedHeightM !== undefined && !(input.protectedHeightM > 0 && input.protectedHeightM <= input.H)) {
-    throw new Error('Korunan yükseklik sıfırdan büyük olmalı ve mahal yüksekliğini aşmamalı');
-  }
-  if (input.enclosurePa !== undefined && !(input.enclosurePa > 0 && Number.isFinite(input.enclosurePa))) {
+  if (
+    gas.category !== 'halocarbon' &&
+    input.enclosurePa !== undefined &&
+    !(input.enclosurePa > 0 && Number.isFinite(input.enclosurePa))
+  ) {
     throw new Error('Mahalin dayanabileceği basınç pozitif olmalı');
   }
   if (!(netVolume(input) > 0)) {
@@ -156,11 +192,29 @@ export function calculate(input: CalcInput, gas: GasDef, perCylinder?: number): 
   // deşarj süresi + tahliye kapağı tahmini (şematik)
   result.dischargeTimeS = dischargeTimeS(gas.category, input.hazard);
   result.ventAreaM2 = ventAreaM2(result.vNet, result.designC, result.dischargeTimeS);
+  result.ventBasis = 'sematik';
   if (gas.category === 'co2' && input.enclosurePa !== undefined) {
     // Derinde debi ayrıca ilk 2 dakika koşulunu da karşılamalıdır (§5.5.2.3).
     const rate = Math.max((result.agentKg ?? 0) / (result.dischargeTimeS / 60), (result.firstTwoMinKg ?? 0) / 2);
     result.ventAreaM2 = Math.ceil(co2VentAreaM2(rate, input.enclosurePa) * 1000) / 1000;
-    result.ventByStandard = true;
+    result.ventBasis = 'nfpa12';
+  }
+  if (gas.inertVolume && result.achieved && input.enclosurePa !== undefined && input.peakFlowPct !== undefined) {
+    const { k1, k2 } = gas.inertVolume;
+    // Kurulu gazın kütlesi; yüksek sıcaklıkta gaz daha çok yer kaplar ve büyük alan verir.
+    const kg = result.achieved.installed / specificVolume(k1, k2, REFERENCE_TEMP_C);
+    const flow = (kg * input.peakFlowPct) / 100;
+    const area = inertVentAreaM2(
+      flow,
+      specificVolume(k1, k2, maxTempC),
+      result.designC,
+      maxTempC,
+      input.enclosurePa,
+      altitudeFactor(input.altitudeM),
+    );
+    result.ventAreaM2 = Math.ceil(area * 1000) / 1000;
+    result.ventBasis = 'debi';
+    result.peakFlowKgS = Math.round(flow * 100) / 100;
   }
   result.holdTime = holdTime(input, gas, result);
   result.designVerified = input.customC === undefined && design.verified;
@@ -176,32 +230,4 @@ export function calculate(input: CalcInput, gas: GasDef, perCylinder?: number): 
     };
   }
   return result;
-}
-
-/** Bir standardın tehlike sınıflarını listeler (standart → tehlike filtrelemesi). */
-export function hazardsForStandard(std: StandardId): HazardDef[] {
-  return hazardList.filter((h) => h.standard === std);
-}
-
-/** Tehlike kimliğini o standarttaki görünen etikete çevirir. */
-export function hazardLabel(std: StandardId, id: string): string {
-  return hazardList.find((h) => h.standard === std && h.id === id)?.label ?? id;
-}
-
-/** Tehlike sınıfı; yakıta bağlı sınıflarda yakıtla birlikte. */
-export function hazardText(input: Pick<CalcInput, 'standard' | 'hazard' | 'fuel'>): string {
-  const label = hazardLabel(input.standard, input.hazard);
-  return input.fuel !== undefined && (input.hazard === 'B' || input.hazard === INERTING)
-    ? `${label} (${fuelLabel(input.fuel)})`
-    : label;
-}
-
-/** İlgili standardın tehlike tanımını verir. */
-export function hazardDef(std: StandardId, id: string): HazardDef | undefined {
-  return hazardList.find((h) => h.standard === std && h.id === id);
-}
-
-/** Tehlike sınıfının MEC güvenlik faktörü (A:1.2, B:1.3 …). */
-export function safetyFactorFor(std: StandardId, hazard: string): number | null {
-  return hazardDef(std, hazard)?.safetyFactor ?? null;
 }

@@ -3,6 +3,31 @@
 All notable changes to this project will be documented in this file.
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-25 (ortak tüp grubu, L biçimli mahal, inert gaz tahliyesi)
+
+Gaz miktarı formülleri ve standart değerleri değişmedi.
+
+### Yeni
+
+- Yön vanalı ortak tüp grubu: "Proje özeti"nde mahaller A-D gruplarına atanır. Tüp sayısı en çok tüp isteyen mahale
+  göredir (NFPA 2001 §5.1.1.1, NFPA 12 §4.6.1, ISO 14520-1 §6.2.1.1). Grubun tamamı küçük mahale boşalırsa oluşacak
+  konsantrasyon ve güvenlik durumu gösterilir.
+- Yedek tüp: ana miktarın bir veya iki katı toplama eklenir.
+- L biçimli mahal: eksik köşe hacimden, korunan boşluklardan ve 3D yerleşimden çıkarılır.
+- İnert gazlarda basınç tahliye alanı: mahalin dayanımı ve en yüksek debi girilirse hesaplanır. Ön hesaptır.
+  Halokarbonlarda alan şematik kalır; iki yönlü kapak gereken gazlar belirtilir.
+- Excel tablosuna tahliye alanı, eksik köşe ve tüp grubu sütunları eklendi.
+
+### Düzeltmeler
+
+- CO₂ alanlarındaki eski değer başka gazın, korunan yükseklik de CO₂'nin hesabını artık engellemez; bu alanlar ilgisiz
+  gazın raporunda da yazılmaz.
+- Formda geçersiz giriş varken proje özeti ve Excel tablosu o mahalin eski sonucunu göstermez.
+- Rapordaki tüp tablosu, seçili tüpte girilen gerçek dolumu kullanır.
+- Hesap adımlarında sınıf kodu yerine sınıfın adı yazılır.
+
+Proje dosyası biçimi 2 oldu: eski dosyalar açılır, yeni dosyalar eski sürümde açılmaz.
+
 ## [1.3.0] - 2026-12-25 (tehlike sınıfları, tutma süresi ve mevzuat bilgisi)
 
 **Bu sürüm bazı hesap sonuçlarını değiştirir.** Eski projeler yeniden açıldığında aşağıdaki durumlar kontrol edilmelidir.

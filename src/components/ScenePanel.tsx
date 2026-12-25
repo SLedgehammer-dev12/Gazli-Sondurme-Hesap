@@ -129,6 +129,9 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
           Mahal tipi ve içindeki donanım, tüp odası, çatı, kapılar, aydınlatma ve personel temsilidir; yerleşimleri ve
           hacimleri hesaba girmez. Katı ekipman hacmini “Geçirimsiz hacim” alanına yazın.
         </p>
+        {input.notch && (
+          <p className="muted">Eksik köşe 3D'de arka sağda dolu blok olarak çizilir; gerçek yönü farklı olabilir.</p>
+        )}
         <p className="orbithint">Fare ile sürükleyin: döndür · tekerlek: yakınlaştır · sağ tık / iki parmak: kaydır.</p>
       </div>
       <SceneErrorBoundary>
@@ -137,6 +140,7 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
             L={input.L}
             W={input.W}
             H={input.H}
+            corner={input.notch}
             floorH={input.floorVoid?.heightM ?? 0}
             floorOn={!!input.floorVoid?.protected}
             ceilH={input.ceilingVoid?.heightM ?? 0}

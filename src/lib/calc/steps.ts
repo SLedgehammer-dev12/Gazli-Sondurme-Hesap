@@ -1,4 +1,5 @@
 import { isCo2Deep } from './engineering';
+import { hazardText } from './hazards';
 import type { CalcInput, CalcResult, GasDef } from './types';
 
 export interface CalcStep {
@@ -12,6 +13,16 @@ const f = (x: number, d = 2) => {
   return Object.is(r, -0) ? '0' : String(r);
 };
 
+function ventStep(input: CalcInput, r: CalcResult): string {
+  const area = f(r.ventAreaM2 ?? 0, 3);
+  const pa = input.enclosurePa ?? 0;
+  if (r.ventBasis === 'nfpa12') return `X = 239·Q/√P = ${area} m² (NFPA 12 §5.6.2.2, P = ${pa} Pa)`;
+  if (r.ventBasis === 'debi') {
+    return `A = ṁ·S·√(ρ/P) = ${area} m² (ṁ = ${f(r.peakFlowKgS ?? 0)} kg/s, saniyede kurulu gazın %${input.peakFlowPct ?? 0} kadarı, P = ${pa} Pa; ön hesap)`;
+  }
+  return `A_vent ≈ ${area} m² (EN ISO 21805 ile doğrulayın)`;
+}
+
 /**
  * Sayısal değerler yerine konmuş hesap adımları (saf fonksiyon).
  * Aynı veri hem ekranda hem raporda kullanılır. Değerler CalcResult'tan okunur,
@@ -21,7 +32,9 @@ export function buildCalcSteps(input: CalcInput, gas: GasDef, r: CalcResult): Ca
   const steps: CalcStep[] = [];
   const b = r.vBreakdown;
 
-  const parts = [`Mahal ${input.L}×${input.W}×${input.H} m = ${f(b.room)} m³`];
+  const parts = [
+    `Mahal ${input.notch ? `(${input.L}×${input.W} − ${input.notch.l}×${input.notch.w})` : `${input.L}×${input.W}`}×${input.H} m = ${f(b.room)} m³`,
+  ];
   if (b.floor > 0) parts.push(`döşeme +${f(b.floor)} m³`);
   if (b.ceil > 0) parts.push(`tavan +${f(b.ceil)} m³`);
   parts.push(`geçirimsiz −${f(input.deductM3)} m³`);
@@ -30,7 +43,7 @@ export function buildCalcSteps(input: CalcInput, gas: GasDef, r: CalcResult): Ca
   steps.push({
     no: 2,
     title: 'Tasarım konsantrasyonu',
-    detail: `C = %${r.designC} (${input.standard} · ${input.hazard})${input.customC !== undefined ? ' [manuel]' : ' [tablo]'}`,
+    detail: `C = %${r.designC} (${input.standard} · ${hazardText(input)})${input.customC !== undefined ? ' [manuel]' : ' [tablo]'}`,
   });
 
   if (gas.category === 'halocarbon' && r.S !== null && gas.halocarbon) {
@@ -125,10 +138,8 @@ export function buildCalcSteps(input: CalcInput, gas: GasDef, r: CalcResult): Ca
   if (r.dischargeTimeS !== undefined && r.ventAreaM2 !== undefined) {
     steps.push({
       no: steps.length + 1,
-      title: r.ventByStandard ? 'Deşarj süresi ve tahliye alanı' : 'Deşarj süresi ve tahliye kapağı (şematik)',
-      detail: r.ventByStandard
-        ? `t = ${r.dischargeTimeS} s · X = 239·Q/√P = ${f(r.ventAreaM2, 3)} m² (NFPA 12 §5.6.2.2, P = ${input.enclosurePa ?? 0} Pa)`
-        : `t = ${r.dischargeTimeS} s · A_vent ≈ ${f(r.ventAreaM2, 3)} m² (EN ISO 21805 ile doğrulayın)`,
+      title: r.ventBasis === 'sematik' ? 'Deşarj süresi ve tahliye kapağı (şematik)' : 'Deşarj süresi ve tahliye alanı',
+      detail: `t = ${r.dischargeTimeS} s · ${ventStep(input, r)}`,
     });
   }
 

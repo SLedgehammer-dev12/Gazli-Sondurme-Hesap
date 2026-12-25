@@ -1,7 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import type { V3 } from '../../lib/scene/geometry';
+import { cornerEdges, inCorner, type Corner, type V3 } from '../../lib/scene/geometry';
 import { useDisposable } from './Instances';
 import { seeded } from './textures';
 
@@ -56,6 +56,7 @@ void main() {
 /** Deşarj bulutu: nozullardan çıkar, hacme yayılır ve tutma süresince asılı kalır. */
 export default function GasCloud({
   nozzles,
+  corner,
   l,
   w,
   h,
@@ -63,6 +64,7 @@ export default function GasCloud({
   opacity,
 }: {
   nozzles: V3[];
+  corner?: Corner;
   l: number;
   w: number;
   h: number;
@@ -90,8 +92,14 @@ export default function GasCloud({
       // hedef noktayı en yakın nozul beslesin: nozul çevresinde seç, odaya sıkıştır
       const lim = (v: number, half: number) => Math.max(-half + inset, Math.min(half - inset, v));
       const reach = Math.max(l, w) / Math.sqrt(nozzles.length);
-      const x = lim(n[0] + (rnd() - 0.5) * reach * 1.5, l / 2);
-      const z = lim(n[2] + (rnd() - 0.5) * reach * 1.5, w / 2);
+      let x = lim(n[0] + (rnd() - 0.5) * reach * 1.5, l / 2);
+      let z = lim(n[2] + (rnd() - 0.5) * reach * 1.5, w / 2);
+      if (corner && inCorner(x, z, l, w, corner, inset)) {
+        // eksik köşeye girmesin: nozulun bulunduğu kolda kal
+        const edge = cornerEdges(l, w, corner);
+        if (n[2] > edge.z) z = edge.z + inset;
+        else x = edge.x - inset;
+      }
       to.set([x, yBottom + inset + rnd() * (h - 2 * inset), z], i * 3);
       seed.set([rnd(), 0.7 + rnd() * 0.6, rnd() * 6.28, 0.6 + rnd() * 0.8], i * 4);
     }
@@ -100,7 +108,7 @@ export default function GasCloud({
     g.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seed, 4));
     g.instanceCount = count;
     return g;
-  }, [nozzles, l, w, h, yBottom, size, count]);
+  }, [nozzles, corner, l, w, h, yBottom, size, count]);
   const uniforms = useMemo(
     () => ({ uT: { value: 0 }, uTime: { value: 0 }, uSize: { value: size }, uOpacity: { value: opacity } }),
     [size, opacity],

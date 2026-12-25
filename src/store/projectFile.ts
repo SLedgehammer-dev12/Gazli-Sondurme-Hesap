@@ -9,11 +9,19 @@ export interface ProjectInfo {
   revision: string;
 }
 
+/** Yön vanalı ortak tüp grupları. */
+export const BANK_IDS = ['A', 'B', 'C', 'D'] as const;
+export type BankId = (typeof BANK_IDS)[number];
+/** Yedek miktar, ana miktarın en çok bu kadar katı seçilir. */
+export const MAX_RESERVE = 2;
+
 /** Projedeki bir mahal. Seçili mahalin güncel girdisi formdadır (`input`). */
 export interface Room {
   id: number;
   name: string;
   input: CalcInput;
+  /** Ortak tüp grubu; yoksa mahalin kendi grubu vardır. */
+  bank?: BankId;
 }
 
 export interface Scenario {
@@ -27,13 +35,16 @@ export interface ProjectData {
   rooms: Room[];
   activeRoom: number;
   scenarios: Scenario[];
+  /** Yedek tüp: ana miktarın katı (0 = yok). */
+  reserve: number;
 }
 
 export const MAX_SCENARIOS = 6;
 export const MAX_ROOMS = 30;
 export const MAX_FILE_BYTES = 1_000_000;
 const FORMAT = 'gazli-sondurme-proje';
-const FILE_VERSION = 1;
+/** 2: ortak tüp grubu, yedek ve L biçimli mahal. Eski uygulama bunları yok sayıp başka sonuç vermesin diye artırıldı. */
+const FILE_VERSION = 2;
 
 export const emptyProject: ProjectInfo = { name: '', client: '', preparedBy: '', revision: '' };
 
@@ -44,6 +55,8 @@ type RawKey =
   | 'rooms'
   | 'activeRoom'
   | 'scenarios'
+  | 'reserve'
+  | 'bank'
   | 'id'
   | 'label'
   | 'input'
@@ -62,6 +75,9 @@ export function sanitizeProject(raw: unknown): ProjectInfo {
     revision: text(r.revision),
   };
 }
+
+export const sanitizeReserve = (raw: unknown): number =>
+  typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 && raw <= MAX_RESERVE ? raw : 0;
 
 /** Bozuk öğeler atlanır; öğe içeriği yüklenirken `sanitizeInput` ile doğrulanır. */
 export function sanitizeScenarios(raw: unknown): Scenario[] {
@@ -86,7 +102,9 @@ export function sanitizeRooms(raw: unknown, defaults: CalcInput): { rooms: Room[
     const name = text(r.name) || `Mahal ${i + 1}`;
     const clean = sanitizeInput(r.input as Partial<CalcInput>, defaults);
     warnings.push(...clean.warnings.map((w) => `${name}: ${w}`));
-    return { id: i + 1, name, input: clean.input };
+    const bank = BANK_IDS.find((b) => b === r.bank);
+    if (r.bank != null && !bank) warnings.push(`${name}: Kayıtlı ortak tüp grubu okunamadı; kendi grubu varsayıldı.`);
+    return { id: i + 1, name, input: clean.input, ...(bank ? { bank } : {}) };
   });
   return { rooms, warnings };
 }
@@ -124,6 +142,7 @@ export function parseProject(json: string, defaults: CalcInput): ParsedProject {
       rooms,
       activeRoom: rooms[oldIndex]?.id ?? rooms[0].id,
       scenarios: sanitizeScenarios(raw.scenarios),
+      reserve: sanitizeReserve(raw.reserve),
     },
   };
 }

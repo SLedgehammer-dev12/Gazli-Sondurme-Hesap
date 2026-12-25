@@ -23,7 +23,13 @@ const HEAD = [
   'İnsan güvenliği',
   'Tutma süresi (dk)',
   'İzin verilen kaçak (cm²)',
+  'Tahliye alanı (m²)',
+  'Tahliye alanı dayanağı',
+  'Eksik köşe (m)',
+  'Tüp grubu',
 ];
+
+const VENT_BASIS = { sematik: 'Şematik', nfpa12: 'NFPA 12 §5.6.2', debi: 'En yüksek debi (ön hesap)' };
 
 /** Ayırıcı içeren metin tırnaklanır; formül gibi başlayan kullanıcı metni Excel'de çalışmaz. */
 function cell(value: string): string {
@@ -32,9 +38,10 @@ function cell(value: string): string {
 }
 
 /** Mahal sonuçları; Türkçe Excel'in doğrudan açtığı biçimde (noktalı virgül, ondalık virgül, UTF-8 imi). */
-export function projectCsv(rooms: Room[]): string {
-  const rows = rooms.map(({ name, input }) => {
+export function projectCsv(rooms: Room[], invalidRoom: number | null = null): string {
+  const rows = rooms.map(({ id, name, input, bank }) => {
     const ev = evaluate(input);
+    if (id === invalidRoom) return [name || 'Adsız mahal', 'Formda geçersiz giriş var, sonuç yok'];
     const start = [name || 'Adsız mahal', input.standard, hazardText(input), ev.gas.name];
     const size = [input.L, input.W, input.H].map(formatDecimal);
     if (!ev.ok) return [...start, ...size, `Hesap hatası: ${ev.error}`];
@@ -54,6 +61,10 @@ export function projectCsv(rooms: Room[]): string {
       verdict(r).short,
       r.holdTime?.minutes == null ? '' : formatDecimal(r.holdTime.minutes),
       r.holdTime ? String(r.holdTime.maxLeakAreaCm2) : '',
+      formatDecimal(r.ventAreaM2 ?? 0),
+      VENT_BASIS[r.ventBasis ?? 'sematik'],
+      input.notch ? `${formatDecimal(input.notch.l)} × ${formatDecimal(input.notch.w)}` : '',
+      bank ? `Ortak ${bank}` : 'Kendi grubu',
     ];
   });
   return `\uFEFF${[HEAD, ...rows].map((r) => r.map(cell).join(';')).join('\r\n')}\r\n`;

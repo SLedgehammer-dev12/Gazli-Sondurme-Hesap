@@ -45,6 +45,25 @@ function HoldTimeNote({ result }: { result: CalcResult }) {
   );
 }
 
+export const ventTitle = (r: CalcResult) => (r.ventBasis === 'sematik' ? 'Tahliye kapağı (şematik)' : 'Tahliye alanı');
+
+/** Boşalırken hem eksi hem artı basınç oluşturan gazlar (FIA basınç tahliyesi kılavuzu). */
+const TWO_WAY_PRESSURE = ['FK-5-1-12', 'HFC-125', 'HFC-227ea'];
+
+/** Tahliye alanı, dayanağı ve eksik bilgisi. */
+export function ventText(input: CalcInput, gas: GasDef, r: CalcResult): string {
+  const area = `${formatDecimal(r.ventAreaM2 ?? 0)} m²`;
+  if (r.ventBasis === 'nfpa12') return `${area} (NFPA 12 §5.6.2)`;
+  if (r.ventBasis === 'debi') {
+    return `${area} net serbest alan (en yüksek debi ${formatDecimal(r.peakFlowKgS ?? 0)} kg/s, ${formatDecimal(input.enclosurePa ?? 0)} Pa). Ön hesaptır; EN ISO 21805'e göre doğrulayın, panjur kaybını ekleyin`;
+  }
+  const base = `≈ ${area}, EN ISO 21805'e göre doğrulayın`;
+  if (gas.category === 'inert') return `${base}. Mahalin basınç dayanımı ve en yüksek debi girilirse alan hesaplanır`;
+  return TWO_WAY_PRESSURE.includes(gas.id)
+    ? `${base}. Bu gaz hem eksi hem artı basınç oluşturur; kapak iki yönde de açılmalıdır`
+    : base;
+}
+
 /** Kurulu gazın çevre etkisi ve sızıntı kontrol aralığı. */
 export function climateText(gas: GasDef, result: CalcResult): string {
   const gwp = gas.id === 'FK-5-1-12' ? "1'den küçük" : formatDecimal(gas.gwp);
@@ -126,10 +145,7 @@ export default function ResultDetails({ input, ev }: { input: CalcInput; ev: OkE
       )}
 
       <p className="muted">
-        Deşarj süresi: en çok {result.dischargeTimeS} s ·{' '}
-        {result.ventByStandard
-          ? `Tahliye alanı: ${formatDecimal(result.ventAreaM2!)} m² (NFPA 12 §5.6.2)`
-          : `Tahliye kapağı (şematik): ≈ ${formatDecimal(result.ventAreaM2!)} m², EN ISO 21805'e göre doğrulayın`}
+        Deşarj süresi: en çok {result.dischargeTimeS} s · {ventTitle(result)}: {ventText(input, gas, result)}
       </p>
       <HoldTimeNote result={result} />
       {result.holdTime?.minutes == null && <p className={`safety ${holdAdvisory.level}`}>{holdAdvisory.message}</p>}
