@@ -17,6 +17,8 @@ Gaz miktarı formülleri ve standart değerleri değişmedi.
 - İnert gazlarda basınç tahliye alanı: mahalin dayanımı ve en yüksek debi girilirse hesaplanır. Ön hesaptır.
   Halokarbonlarda alan şematik kalır; iki yönlü kapak gereken gazlar belirtilir.
 - Ölçülü 2D plan: ekranda ayrı sekmede ve raporda. Nozul, boru ve tüp yerleri şematiktir.
+- Plan AutoCAD dosyası (DXF, metre) olarak indirilir; duvar, boru, tüp, nozul ve ölçüler ayrı katmandadır.
+- Gaz karşılaştırma: seçili mahal için standardın bütün gazları gaz miktarı, tüp, güvenlik ve CO₂ eşdeğeriyle yan yana.
 - Ortak gruptaki mahalin 3D tüp odasında grubun bütün tüpleri çizilir.
 - Excel tablosuna tahliye alanı, eksik köşe ve tüp grubu sütunları eklendi.
 

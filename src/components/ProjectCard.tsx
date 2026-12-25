@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { projectCsv } from '../lib/csv';
+import { download } from '../lib/download';
 import { MAX_FILE_BYTES, projectFileName, serializeProject } from '../store/projectFile';
 import { currentRooms, MAX_ROOMS, useStore, type ProjectInfo } from '../store/useStore';
 
@@ -9,15 +10,6 @@ const FIELDS: { key: keyof ProjectInfo; label: string }[] = [
   { key: 'preparedBy', label: 'Hazırlayan' },
   { key: 'revision', label: 'Revizyon' },
 ];
-
-function download(content: string, type: string, name: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 /** Proje bilgisi, dosyası ve mahal listesi. Bilgiler rapora yazılır, hesaba girmez. */
 export default function ProjectCard({ invalidRoom }: { invalidRoom: number | null }) {

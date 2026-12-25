@@ -380,6 +380,9 @@ button.small {
 .plan {
   margin: 0;
 }
+.plan .btnrow {
+  margin-bottom: 8px;
+}
 .plan svg {
   display: block;
   width: 100%;

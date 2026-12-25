@@ -1,4 +1,5 @@
 import type { CalcInput } from '../lib/calc';
+import { fileBase } from '../lib/download';
 import { sanitizeInput } from './sanitize';
 
 /** Rapor başlığı bilgisi; hesaba girmez. */
@@ -148,9 +149,5 @@ export function parseProject(json: string, defaults: CalcInput): ParsedProject {
 }
 
 export function projectFileName(project: ProjectInfo): string {
-  const base = project.name
-    .trim()
-    .replace(/[\\/:*?"<>|\s]+/g, '-')
-    .replace(/^[-.]+|[-.]+$/g, '');
-  return `${base || 'gazli-sondurme-proje'}.json`;
+  return `${fileBase(project.name) || 'gazli-sondurme-proje'}.json`;
 }

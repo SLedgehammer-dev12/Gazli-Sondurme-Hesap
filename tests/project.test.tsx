@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import App from '../src/App';
 import { calculate, inertVentAreaM2, type CalcInput } from '../src/lib/calc';
 import { bankCountFor, projectBanks } from '../src/lib/banks';
+import { inputForGas } from '../src/components/GasComparison';
+import { planDxf } from '../src/lib/dxf';
+import { planGeometry } from '../src/lib/plan';
 import { projectCsv } from '../src/lib/csv';
 import { evaluate, findGas } from '../src/lib/evaluate';
 import { buildPipePlan, inCorner, roomNozzles } from '../src/lib/scene/geometry';
@@ -208,5 +211,43 @@ describe('ortak tüp grubu', () => {
     );
     expect(bad.ok && bad.warnings.join()).toMatch(/ortak tüp grubu okunamadı/);
     expect(bad.ok && bad.data.reserve).toBe(0);
+  });
+});
+
+describe('gaz karşılaştırma', () => {
+  it('elle girilen değer ve dolum başka gaza taşınmaz', () => {
+    const input = { ...initialInput, customC: 8, fillKg: 30 };
+    expect(inputForGas(input, findGas('HFC-227ea'))).toBe(input);
+    expect(inputForGas(input, findGas('FK-5-1-12'))).toMatchObject({ customC: undefined, fillKg: undefined });
+  });
+
+  it('tablodaki sonuç, gaz seçilince formda aynen çıkar', () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Gaz karşılaştırma' }));
+    const row = within(screen.getByRole('tabpanel', { name: 'Gaz karşılaştırma' })).getByRole('row', {
+      name: /IG-541/,
+    });
+    const amount = row.querySelector('td')!.textContent;
+    fireEvent.click(within(row).getByText('Bu gazı seç'));
+    expect(useStore.getState().input.gasId).toBe('IG-541');
+    expect(document.querySelector('#sec4 .kpi b')!.textContent).toBe(amount);
+  });
+});
+
+describe('DXF planı', () => {
+  it('kod ve değer çiftlerinden oluşur, ASCII dışı karakter içermez', () => {
+    const plan = planGeometry({ ...initialInput, notch: { l: 4, w: 2 } }, '40L', 3)!;
+    const dxf = planDxf(plan, 'Çığ odası ışık × 2');
+    expect([...dxf].every((c) => c.charCodeAt(0) < 127)).toBe(true);
+    const lines = dxf.trimEnd().split('\r\n');
+    expect(lines.length % 2).toBe(0);
+    expect(lines.filter((_, i) => i % 2 === 0).every((c) => /^\d+$/.test(c))).toBe(true);
+    expect(dxf).toContain('Cig odasi isik x 2');
+    expect(dxf.match(/\r\nCIRCLE\r\n/g)).toHaveLength(plan.nozzles.length + 3);
+    expect(dxf.trimEnd().endsWith('EOF')).toBe(true);
+  });
+
+  it('geçersiz ölçüde plan yoktur', () => {
+    expect(planGeometry({ ...initialInput, L: 0 }, '40L', 3)).toBeNull();
   });
 });

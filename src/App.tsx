@@ -5,6 +5,7 @@ import { AppErrorBoundary } from './components/ErrorBoundaries';
 import GasCard from './components/GasCard';
 import { FormValidityContext } from './components/NumberField';
 import PlanDrawing from './components/PlanDrawing';
+import GasComparison from './components/GasComparison';
 import ProjectCard from './components/ProjectCard';
 import ProjectSummary from './components/ProjectSummary';
 import ProjectReport from './components/ProjectReport';
@@ -22,7 +23,7 @@ import { APP_VERSION } from './lib/version';
 import { currentRooms, MAX_SCENARIOS, useStore } from './store/useStore';
 import './index.css';
 
-type TabId = '3d' | 'plan' | 'hesap' | 'senaryo' | 'proje';
+type TabId = '3d' | 'plan' | 'gazlar' | 'hesap' | 'senaryo' | 'proje';
 
 function UpdateNotice({ update }: { update: UpdateInfo }) {
   return (
@@ -247,7 +248,7 @@ function AppInner() {
                     id: 'plan',
                     label: '2D plan',
                     content: shown ? (
-                      <PlanDrawing input={input} cylId={shown.cylinder.id} bankCount={bankCount} />
+                      <PlanDrawing input={input} cylId={shown.cylinder.id} bankCount={bankCount} fileName={roomName} />
                     ) : (
                       <p className="muted">Geçerli bir sonuç yok.</p>
                     ),
@@ -260,6 +261,17 @@ function AppInner() {
                     ) : (
                       <p className="muted">Geçerli bir sonuç yok.</p>
                     ),
+                  },
+                  {
+                    id: 'gazlar',
+                    label: 'Gaz karşılaştırma',
+                    // kapalıyken her tuşta bütün gazlar hesaplanmasın
+                    content:
+                      tab !== 'gazlar' ? null : problems.length > 0 ? (
+                        <p className="muted">Formda geçersiz giriş var; düzeltilince tablo gelir.</p>
+                      ) : (
+                        <GasComparison input={input} onSelect={(gasId) => set({ gasId })} />
+                      ),
                   },
                   {
                     id: 'senaryo',
