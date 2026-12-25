@@ -75,19 +75,20 @@ describe('kullanıcı akışı', () => {
 });
 
 describe('standart öncelikli akış', () => {
-  it('NFPA2001 B sınıfı gazı da kapsar, EN15004 B sınıfı yalnızca sıvıdır', () => {
+  it('yanıcı gaz, her temiz gaz standardında B sınıfından ayrı bir sınıftır', () => {
     render(<App />);
-    expect(screen.getByRole('option', { name: /B – Yanıcı sıvı ve gaz/ })).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: /EN 15004/ }));
-    expect(screen.getByRole('option', { name: /^B – Yanıcı sıvı/ })).toBeTruthy();
-    expect(screen.queryByRole('option', { name: /Yanıcı sıvı ve gaz/ })).toBeNull();
+    for (const card of [/^NFPA 2001/, /^EN 15004/, /^ISO 14520/]) {
+      fireEvent.click(screen.getByRole('radio', { name: card }));
+      expect(screen.getByRole('option', { name: /^B – Yanıcı sıvı/ })).toBeTruthy();
+      expect(screen.getByRole('option', { name: /^Yanıcı gaz veya patlama riski/ })).toBeTruthy();
+    }
   });
 
   it('EN15004 altında elektrik (C) seçeneği yoktur + açıklama notu görünür', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('radio', { name: /EN 15004/ }));
     expect(screen.queryByRole('option', { name: /Enerjili elektrik/ })).toBeNull();
-    expect(screen.getByText(/EN 2 \/ ISO sınıflandırmasına göre C sınıfı/)).toBeTruthy();
+    expect(screen.getByText(/EN 2 ve ISO sınıflandırmasında C sınıfı/)).toBeTruthy();
   });
 
   it('HCFC Blend A NFPAde var, ENde yok (EN 15004-3 geri çekildi)', () => {
@@ -117,7 +118,7 @@ describe('ISO 14520 standardı', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('radio', { name: /^ISO 14520/ }));
     expect(screen.getByRole('option', { name: /A – Yüksek risk/ })).toBeTruthy();
-    expect(screen.getByText(/EN 2 \/ ISO sınıflandırmasına göre C sınıfı/)).toBeTruthy();
+    expect(screen.getByText(/EN 2 ve ISO sınıflandırmasında C sınıfı/)).toBeTruthy();
   });
 
   it('ISO bölüm referansı görünür (FK → ISO 14520-5)', () => {
@@ -270,7 +271,7 @@ describe('Faz C: mühendislik girdileri', () => {
   it('hesap adımları açılır bölümü ve deşarj/vent bilgisi görünür', () => {
     render(<App />);
     expect(screen.getByText('Hesap adımları')).toBeTruthy();
-    expect(screen.getByText(/Deşarj süresi \(şematik\)/)).toBeTruthy();
+    expect(screen.getByText(/Deşarj süresi: en çok 10 s/)).toBeTruthy();
   });
 
   it('derin/köz yangını ek uyarısı görünür', () => {

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { hazardLabel, type CalcInput, type GasDef, type StandardId } from '../lib/calc';
+import { hazardText, type CalcInput, type GasDef, type StandardId } from '../lib/calc';
 import { findGas } from '../lib/evaluate';
 import { gasList } from '../data/validate';
 import {
@@ -120,11 +120,14 @@ export const useStore = create<State>()(
           const clearC = p.standard !== undefined || p.hazard !== undefined || p.gasId !== undefined;
           // dolum, tüpe ve gaza özeldir
           const clearFill = p.gasId !== undefined || p.cylinderId !== undefined;
+          // yakıt ve 480 V bilgisi tehlike sınıfına özeldir
+          const clearFuel = p.standard !== undefined || p.hazard !== undefined;
           return {
             input: {
               ...s.input,
               ...p,
-              ...(clearC ? { customC: undefined } : {}),
+              ...(clearFuel ? { fuel: undefined, energizedAbove480V: undefined } : {}),
+              ...(clearC || 'fuel' in p || 'energizedAbove480V' in p ? { customC: undefined } : {}),
               ...(clearFill ? { fillKg: undefined } : {}),
             },
           };
@@ -155,7 +158,7 @@ export const useStore = create<State>()(
               ...s.scenarios,
               {
                 id: Math.max(Date.now(), ...s.scenarios.map((x) => x.id + 1)),
-                label: `${s.input.gasId} · ${s.input.standard} · ${hazardLabel(s.input.standard, s.input.hazard)} · ${s.input.L}×${s.input.W}×${s.input.H}m${vs ? ` +${vs}` : ''}`,
+                label: `${s.input.gasId} · ${s.input.standard} · ${hazardText(s.input)} · ${s.input.L}×${s.input.W}×${s.input.H}m${vs ? ` +${vs}` : ''}`,
                 input: { ...s.input },
               },
             ],

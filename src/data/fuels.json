@@ -1,0 +1,149 @@
+{
+  "_source": "Alev söndürme: ISO 14520 bölümlerinin 'other fuels' tabloları, [söndürme %, asgari tasarım %]. İnertleme: ISO 14520 bölümlerinin 'inerting' tabloları [inertleme %, asgari tasarım %] ve NFPA 2001:2025 Tablo A.7.2.3.1 [inertleme %; tasarım = × 1.1, §7.2.3.3].",
+  "labels": {
+    "aseton": "Aseton",
+    "asetonitril": "Asetonitril",
+    "avgas": "Havacılık benzini (Avgas 100)",
+    "jet-a": "Jet yakıtı (Jet A)",
+    "butanol": "1-Bütanol",
+    "siklopentanon": "Siklopentanon",
+    "dizel": "Dizel",
+    "dietil-eter": "Dietil eter",
+    "etan": "Etan (gaz)",
+    "etanol": "Etanol",
+    "etil-asetat": "Etil asetat",
+    "etilen": "Etilen (gaz)",
+    "etilen-glikol": "Etilen glikol",
+    "etilen-oksit": "Etilen oksit (gaz)",
+    "heksan": "Heksan",
+    "izopropanol": "İzopropanol",
+    "izooktan": "İzooktan",
+    "izobutan": "İzobütan (gaz)",
+    "kerosen": "Kerosen",
+    "metan": "Metan (gaz)",
+    "metanol": "Metanol",
+    "mek": "Metil etil keton (MEK)",
+    "mibk": "Metil izobütil keton (MIBK)",
+    "oktan": "Oktan",
+    "pentan": "Pentan",
+    "petrol-eteri": "Petrol eteri",
+    "propan": "Propan (gaz)",
+    "benzin": "Benzin",
+    "toluen": "Toluen",
+    "vinil-asetat": "Vinil asetat",
+    "vakum-yagi": "Vakum pompası yağı"
+  },
+  "flame": {
+    "FK-5-1-12": {
+      "source": "ISO 14520-5:2024 Tablo 5",
+      "values": {
+        "aseton": [4.5, 5.9],
+        "etanol": [5.5, 7.2],
+        "dizel": [4.5, 5.9],
+        "metanol": [6.5, 8.5],
+        "mek": [4.5, 5.9]
+      }
+    },
+    "HFC-227ea": {
+      "source": "ISO 14520-9:2000 Tablo 5",
+      "values": {
+        "aseton": [6.5, 8.5],
+        "etanol": [7.6, 9.9],
+        "etilen-glikol": [7.8, 10.1],
+        "metanol": [9.9, 12.9],
+        "toluen": [5.1, 6.6]
+      }
+    },
+    "HFC-125": {
+      "source": "ISO 14520-8:2006 Tablo 5",
+      "values": {
+        "aseton": [9.3, 12.1],
+        "etanol": [11.3, 14.7],
+        "etil-asetat": [9.3, 12.1],
+        "metanol": [12.3, 15.9],
+        "kerosen": [9.3, 12.1],
+        "propan": [9.7, 12.6],
+        "toluen": [9.3, 12.1]
+      }
+    },
+    "HFC-23": {
+      "source": "ISO 14520-10:2005 Tablo 5",
+      "values": {
+        "aseton": [13.2, 17.2],
+        "etanol": [16.1, 20.9],
+        "etil-asetat": [13.4, 17.4],
+        "kerosen": [13.2, 17.2],
+        "metanol": [18.2, 23.7],
+        "propan": [14.2, 18.5],
+        "toluen": [12.6, 16.4]
+      }
+    },
+    "IG-55": {
+      "source": "ISO 14520-14:2015 Tablo 5",
+      "values": {
+        "etanol": [38.9, 50.6],
+        "heksan": [37.0, 48.0],
+        "izooktan": [36.5, 47.5],
+        "mek": [38.0, 49.4],
+        "metanol": [45.4, 59.0],
+        "izopropanol": [36.5, 47.5],
+        "toluen": [36.5, 47.5]
+      }
+    },
+    "IG-541": {
+      "source": "ISO 14520-15:2005 Tablo 5",
+      "values": {
+        "aseton": [31.7, 41.2],
+        "asetonitril": [31.7, 41.2],
+        "avgas": [31.7, 41.2],
+        "jet-a": [36.2, 47.1],
+        "butanol": [37.2, 48.4],
+        "siklopentanon": [42.1, 54.7],
+        "dizel": [35.8, 46.5],
+        "dietil-eter": [34.9, 45.4],
+        "etan": [31.7, 41.2],
+        "etanol": [35.0, 45.5],
+        "etil-asetat": [32.7, 42.5],
+        "etilen": [42.1, 54.7],
+        "heksan": [31.7, 41.2],
+        "izopropanol": [31.7, 41.2],
+        "metanol": [44.2, 57.5],
+        "mek": [35.8, 46.5],
+        "mibk": [32.3, 42.0],
+        "oktan": [35.8, 46.5],
+        "pentan": [37.2, 48.4],
+        "petrol-eteri": [35.0, 45.5],
+        "propan": [32.3, 42.0],
+        "benzin": [35.8, 46.5],
+        "toluen": [31.7, 41.2],
+        "vinil-asetat": [34.4, 44.7],
+        "vakum-yagi": [32.0, 41.6]
+      }
+    }
+  },
+  "inertingIso": {
+    "FK-5-1-12": { "source": "ISO 14520-5:2024 Tablo 6", "values": { "metan": [8.8, 9.7], "propan": [8.1, 8.9] } },
+    "HFC-227ea": {
+      "source": "ISO 14520-9:2000 Tablo 6",
+      "values": {
+        "izobutan": [11.3, 12.4],
+        "etilen-oksit": [13.6, 15.0],
+        "metan": [8.0, 8.8],
+        "pentan": [11.6, 12.8],
+        "propan": [11.6, 12.8]
+      }
+    },
+    "HFC-23": { "source": "ISO 14520-10:2005 Tablo 6", "values": { "metan": [20.2, 22.2], "propan": [20.2, 22.2] } },
+    "IG-01": { "source": "ISO 14520-12:2015 Tablo 5", "values": { "metan": [55.8, 61.4] } },
+    "IG-541": { "source": "ISO 14520-15:2005 Tablo 6", "values": { "metan": [43.0, 47.3], "propan": [49.0, 53.9] } }
+  },
+  "inertingNfpa": {
+    "FK-5-1-12": { "metan": 8.8, "propan": 8.1 },
+    "HFC-125": { "metan": 14.7, "propan": 15.7 },
+    "HFC-227ea": { "izobutan": 11.3, "etilen-oksit": 13.6, "metan": 8.0, "pentan": 11.6, "propan": 11.6 },
+    "HFC-23": { "metan": 20.2, "propan": 20.4 },
+    "HCFC-Blend-A": { "izobutan": 18.4, "metan": 18.3, "propan": 18.6 },
+    "IG-100": { "izobutan": 40.0, "etan": 44.0, "heksan": 42.0, "metan": 37.0, "pentan": 42.0, "propan": 42.0 },
+    "IG-541": { "metan": 43.0, "propan": 49.0 }
+  }
+}

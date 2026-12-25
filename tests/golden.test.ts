@@ -12,7 +12,7 @@ const gas = (id: string) => gasList.find((g) => g.id === id)!;
 const run = (o: Partial<CalcInput> & Pick<CalcInput, 'gasId' | 'standard' | 'hazard'>) =>
   calculate({ L: 10, W: 5, H: 2, deductM3: 0, altitudeM: 0, tempC: 20, occupied: false, ...o }, gas(o.gasId));
 
-describe('NFPA 2001:2022 tasarım konsantrasyonları', () => {
+describe('NFPA 2001:2025 tasarım konsantrasyonları', () => {
   // [gaz, A otomatik, A yalnız elle, B, C]
   // A/C: Tablo A.7.2.2.3(b). B: 1.3 × heptan MEC (Tablo A.7.2.2.2.1), 0.1'e yukarı yuvarlı.
   // IG-541 A: tabloda 34.2, fakat §7.2.2.1.2(2) heptan MEC alt sınırı 34.4 belirler.
@@ -64,8 +64,18 @@ describe('EN 15004 / ISO 14520 tasarım konsantrasyonları (Tablo 4)', () => {
     ['IG-55', 40.3, 47.5, 45.1],
     ['IG-541', 39.9, 48.1, 45.7],
   ];
-  for (const standard of ['EN15004', 'ISO14520'] as StandardId[]) {
-    it.each(rows)(`${standard} · %s`, (gasId, a, b, high) => {
+  // EN 15004-7, -8, -9:2017 Tablo 4 heptan ve yüksek risk satırlarında ISO'dan ayrılır.
+  const enRows: typeof rows = [
+    ...rows.filter(([id]) => !['IG-01', 'IG-100', 'IG-55'].includes(id)),
+    ['IG-01', 41.9, 51.7, 49.2],
+    ['IG-100', 40.3, 47.6, 45.2],
+    ['IG-55', 40.3, 47.6, 45.2],
+  ];
+  for (const [standard, table] of [
+    ['EN15004', enRows],
+    ['ISO14520', rows],
+  ] as [StandardId, typeof rows][]) {
+    it.each(table)(`${standard} · %s`, (gasId, a, b, high) => {
       expect(run({ gasId, standard, hazard: 'A-yuzey' }).designC).toBe(a);
       expect(run({ gasId, standard, hazard: 'B' }).designC).toBe(b);
       expect(run({ gasId, standard, hazard: 'A-yuksek' }).designC).toBe(high);
@@ -231,7 +241,7 @@ describe('kurulu gazla ulaşılan konsantrasyon (ISO 14520-1 §3.6.2, NFPA 2001 
     expect(r.achieved!.atMinTemp).toBeCloseTo(9.33, 2);
     expect(r.achieved!.atMaxTemp).toBeCloseTo(9.96, 2);
     expect(r.safety.level).toBe('uyari');
-    expect(r.safety.messages.join()).toContain('5 dk (NFPA 2001 Tablo 4.3.2.3(c))');
+    expect(r.safety.messages.join()).toContain('5 dk (NFPA 2001 Tablo 4.3.2.4(c))');
   });
 
   it('2 × 90 kg: 40 °C %12.85; LOAEL %10.5 aşılır, maruziyet tablosu süre vermez', () => {
@@ -248,7 +258,7 @@ describe('kurulu gazla ulaşılan konsantrasyon (ISO 14520-1 §3.6.2, NFPA 2001 
     expect(r.safety.level).toBe('ok');
   });
 
-  it('NFPA 2001 Tablo 4.3.2.3(b)/(c) maruziyet süreleri', () => {
+  it('NFPA 2001 Tablo 4.3.2.4(b)/(c) maruziyet süreleri', () => {
     const t = (id: string, c: number) => permittedExposure(id, c)?.minutes;
     expect([11.5, 12, 12.5, 13, 13.5, 13.6].map((c) => t('HFC-125', c))).toEqual([5, 1.67, 0.59, 0.54, 0.49, null]);
     expect([10.5, 11, 11.5, 12, 12.1].map((c) => t('HFC-227ea', c))).toEqual([5, 1.13, 0.6, 0.49, null]);

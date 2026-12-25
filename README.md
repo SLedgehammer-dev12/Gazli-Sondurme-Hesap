@@ -9,8 +9,8 @@ NFPA 2001 / EN 15004 / ISO 14520 (temiz gaz) ve NFPA 12 (CO₂) toplam taşkın
 Vite + React + TypeScript + Three.js (React Three Fiber); masaüstü sürümleri Electron ile paketlenir.
 
 > Yasal uyarı: Konsantrasyon değerleri ilgili NFPA/EN/ISO bölümlerinden alınmıştır
-> (tabloda bulunmayan NFPA hücreleri uygulamada DOĞRULANMADI olarak işaretlenir). Deşarj süresi, tahliye kapağı ve hold-time değerlendirmesi
-> **şematiktir**. CO₂ açıklık/ventilasyon telafisi NFPA 12 A.5.5.2 denklemini kullanır
+> (tabloda bulunmayan NFPA hücreleri uygulamada DOĞRULANMADI olarak işaretlenir). Temiz gazlarda tahliye kapağı **şematiktir**.
+> Tutma süresi ISO 14520-1:2023 Ek E ile, CO₂ tahliye alanı NFPA 12 §5.6.2.2 ile **ön hesap** olarak verilir. CO₂ açıklık/ventilasyon telafisi NFPA 12 A.5.5.2 denklemini kullanır
 > (iç/dış sıcaklık eşit varsayımı; uzatılmış deşarj tasarımı kapsam dışıdır). ISO 6183 hesabı yoktur.
 > Gerçek projelendirmede güncel standart + üretici onaylı akış yazılımı +
 > door-fan testi + mühendis onayı zorunludur.
@@ -93,10 +93,12 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
   - `design.ts` – standart + tehlike + çalıştırma şekli + malzemeye göre tasarım konsantrasyonu
   - `co2.ts` – yüzey: Σ max(V·q, min)·f_malzeme (Tablo 5.3.3(b)), derin: Tablo 5.4.2.1;
     telafiler ve sıcaklık faktörü toplam miktara uygulanır
-  - `corrections.ts` – irtifa F = P(h)/P0 (ISO 14520-1 §7.8), özgül hacim, inert NOAEL/LOAEL irtifa tablosu
+  - `corrections.ts` – irtifa F = P(h)/P0 (EN/ISO'da yalnızca basınç farkı %11'i aşınca, ISO 14520-1 §7.8), özgül hacim, inert NOAEL/LOAEL irtifa tablosu
   - `safety.ts` (NOAEL/LOAEL, O₂, CO₂), `engineering.ts` (deşarj süresi, tahliye kapağı,
     hold-time, CO₂ tablo/dönüşüm, A.5.5.2 kaçak debisi + telafi fonksiyonları), `steps.ts`
     (adım adım hesap), `cylinders.ts` (gaz bazlı tüp kapasitesi)
+  - `holdTime.ts` – tutma süresi ve izin verilen kaçak (ISO 14520-1:2023 Ek E); `fuels.ts` – yakıta özel ve
+    inertleme konsantrasyonları (`src/data/fuels.json`); `fgas.ts` – CO₂ eşdeğeri ve sızıntı kontrol aralığı
   - `version.ts` – sürüm tek kaynağı (`package.json`); `update.ts` – GitHub Releases güncelleme kontrolü
 - `src/data/validate.ts` – JSON verisinin çalışma zamanı şema doğrulaması (bozuk veri sessizce
   yanlış hesap üretmez, açık hata verir)
@@ -109,8 +111,8 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
   halokarbon/inert özgül hacim sabitleri (k1/k2), dolum yoğunluğu, NOAEL/LOAEL,
   `designVerified`/`designEdition` (kaynak standart bölümüyle)
 - `src/data/hazards.json` – standart bazlı tehlike sınıfları + `safetyFactor`
-  (NFPA: A-yüzey/A-derin/B/C-elektrik; EN/ISO: A-yüzey/A-derin/B/A-yuksek —
-  EN 2'de C sınıfı yanıcı gazdır, toplam taşkın kapsamı dışındadır)
+  (NFPA: A-yüzey/A-derin/B/C-elektrik/B-inert; EN/ISO: A-yüzey/A-derin/B/A-yuksek/B-inert —
+  EN 2'de C sınıfı elektrik değil yanıcı gazdır, B-inert ile karşılanır)
 - `src/data/cylinders.json` – halokarbon tüpler hacim (L), inert tüpler m³;
   halokarbon kapasitesi gaz dolum yoğunluğundan hesaplanır
 - `src/lib/scene/layout.ts` – pano odası, tüp odası, çatı, personel ve kamera yerleşimi (saf, testli)
@@ -125,8 +127,9 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
 
 ## Kaynak standartlar ve telif
 
-Değerler satın alınmış standart baskılarına göre doğrulanmıştır (NFPA 2001:2022, NFPA 12:2022,
-ISO 14520 serisi, EN 15004 serisi). **Telifli standart PDF'leri bu depoda yer almaz**;
+Değerler satın alınmış standart baskılarına göre doğrulanmıştır (NFPA 2001:2025, NFPA 12:2022,
+ISO 14520 serisi, EN 15004-1, -5, -7, -8, -9 ve -10). EN 15004-2, -4, -6 ve -11 elde olmadığından bu gazların EN
+değerleri ISO karşılığından alınır ve uygulamada DOĞRULANMADI işaretlenir. **Telifli standart PDF'leri bu depoda yer almaz**;
 referans dosyalar yalnızca yerel çalışma ortamında tutulur.
 
 ## Lisans
@@ -135,7 +138,7 @@ referans dosyalar yalnızca yerel çalışma ortamında tutulur.
 
 ## Sıradaki faz
 
-- Door-fan test verisiyle gerçek hold-time hesabı, EN ISO 21805 vent hesabı
+- Temiz gazlar için EN ISO 21805 vent hesabı
 - Nozul kapsama/yükseklik doğrulaması (`nozzles.json` gerçek üretici verisiyle)
-- Excel/JSON dışa aktarım, proje arşivi ve kullanıcı rolleri
+- Proje arşivi ve kullanıcı rolleri
 - Developer ID imzası + notarization ve otomatik güncelleme (electron-updater) — Apple Developer Program üyeliği gerektirir

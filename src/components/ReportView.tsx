@@ -1,6 +1,7 @@
 import {
   cylinderCount,
-  hazardLabel,
+  DEFAULT_LEAK_EXPONENT,
+  hazardText,
   type CalcInput,
   type CalcResult,
   type CalcStep,
@@ -10,6 +11,7 @@ import {
 import { co2MaterialList } from '../data/validate';
 import { formatDecimal as nf } from '../lib/parse';
 import type { ProjectInfo, Scenario } from '../store/useStore';
+import { climateText, holdTimeText } from './ResultDetails';
 import { ResultCells, ResultHeadCells } from './ScenarioTable';
 import { APP_VERSION } from '../lib/version';
 
@@ -61,7 +63,7 @@ export default function ReportView(props: ReportViewProps) {
     ['Standart', `${standardLabel} (${gasRefLabel})`],
     ['Söndürme gazı', gas.name],
     ['Konsantrasyon kaynağı', concentrationSource],
-    ['Tehlike sınıfı', hazardLabel(input.standard, input.hazard)],
+    ['Tehlike sınıfı', hazardText(input)],
     ['Mahal (L×W×H)', `${nf(input.L)} × ${nf(input.W)} × ${nf(input.H)} m`],
     ['Boşluklar', voidText],
     ['Geçirimsiz hacim', `${nf(input.deductM3)} m³`],
@@ -76,6 +78,17 @@ export default function ReportView(props: ReportViewProps) {
   if (input.standard === 'NFPA12' && input.hazard === 'Surface') {
     rows.push(['Yanıcı malzeme', material?.label ?? 'Belirtilmedi (asgari %34)']);
   }
+  if (input.energizedAbove480V) rows.push(['480 V üstü enerjili kalan ekipman', 'Var']);
+  if (input.protectedHeightM !== undefined) {
+    rows.push(['Korunan en yüksek nokta', `${nf(input.protectedHeightM)} m`]);
+    rows.push([
+      'Ölçülen kaçak alanı',
+      input.leakAreaCm2 === undefined
+        ? 'Ölçülmedi'
+        : `${nf(input.leakAreaCm2)} cm² (10 Pa), n = ${nf(input.leakExponent ?? DEFAULT_LEAK_EXPONENT)}`,
+    ]);
+  }
+  if (input.enclosurePa !== undefined) rows.push(['Mahalin dayanabileceği basınç', `${nf(input.enclosurePa)} Pa`]);
   if ((input.openingAreaM2 ?? 0) > 0) {
     rows.push([
       'Kapatılamayan açıklık',
@@ -208,9 +221,24 @@ export default function ReportView(props: ReportViewProps) {
               <td>{nf(result.dischargeTimeS!)} s</td>
             </tr>
             <tr>
-              <th>Tahliye kapağı (şematik)</th>
-              <td>≈ {nf(result.ventAreaM2!)} m²</td>
+              <th>{result.ventByStandard ? 'Tahliye alanı (NFPA 12 §5.6.2)' : 'Tahliye kapağı (şematik)'}</th>
+              <td>
+                {result.ventByStandard ? '' : '≈ '}
+                {nf(result.ventAreaM2!)} m²
+              </td>
             </tr>
+            {result.holdTime && (
+              <tr>
+                <th>Tutma süresi (ön hesap)</th>
+                <td>{holdTimeText(result)}</td>
+              </tr>
+            )}
+            {gas.category !== 'co2' && (
+              <tr>
+                <th>Çevre ve mevzuat</th>
+                <td>{climateText(gas, result)}</td>
+              </tr>
+            )}
             <tr>
               <th>Seçili tüp</th>
               <td>

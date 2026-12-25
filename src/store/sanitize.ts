@@ -1,5 +1,12 @@
-import { gasesForStandard, hazardsForStandard, type CalcInput, type StandardId, type VoidSpace } from '../lib/calc';
-import { co2MaterialList, gasList } from '../data/validate';
+import {
+  gasesForStandard,
+  hazardsForStandard,
+  OTHER_FUEL,
+  type CalcInput,
+  type StandardId,
+  type VoidSpace,
+} from '../lib/calc';
+import { co2MaterialList, fuelData, gasList } from '../data/validate';
 
 /** Hesabı yapılabilen standartlar. ISO 6183 kendi yöntemi eklenene kadar listede değildir. */
 export const ACTIVE_STANDARDS: readonly StandardId[] = ['NFPA2001', 'EN15004', 'ISO14520', 'NFPA12'];
@@ -55,13 +62,22 @@ export function sanitizeInput(raw: Partial<CalcInput>, defaults: CalcInput): { i
   for (const [key, name] of [
     ['customC', 'tasarım konsantrasyonu'],
     ['fillKg', 'tüp dolumu'],
+    ['leakAreaCm2', 'kaçak alanı'],
+    ['leakExponent', 'kaçak akış üssü'],
+    ['protectedHeightM', 'korunan yükseklik'],
+    ['enclosurePa', 'mahal basınç dayanımı'],
   ] as const) {
     if (input[key] != null && !Number.isFinite(input[key])) {
       input[key] = undefined;
       warnings.push(`Kayıtlı ${name} okunamadı; varsayılan değer kullanıldı.`);
     }
   }
-  if (input.fillKg === null) input.fillKg = undefined;
+  for (const key of ['fillKg', 'leakAreaCm2', 'leakExponent', 'protectedHeightM', 'enclosurePa'] as const) {
+    if (input[key] === null) input[key] = undefined;
+  }
+  if (input.fuel !== undefined && typeof input.fuel !== 'string') input.fuel = undefined;
+  if (typeof input.energizedAbove480V !== 'boolean') input.energizedAbove480V = undefined;
+  if (!['evet', 'hayir'].includes(input.airMixing as string)) input.airMixing = undefined;
   if (!['iyi', 'orta', 'zayif'].includes(input.sealing as string)) input.sealing = defaults.sealing;
 
   for (const key of NUMERIC_KEYS) {
@@ -97,6 +113,10 @@ export function sanitizeInput(raw: Partial<CalcInput>, defaults: CalcInput): { i
     warnings.push(
       `Kayıtlı tehlike sınıfı "${before.hazard}" ${input.standard} kapsamında yok; ${input.hazard} seçildi.`,
     );
+  }
+  if (input.fuel !== undefined && input.fuel !== OTHER_FUEL && !(input.fuel in fuelData.labels)) {
+    warnings.push(`Kayıtlı yakıt "${input.fuel}" tanınmadı; listeden yeniden seçin.`);
+    input.fuel = OTHER_FUEL;
   }
   if (input.customC != null && before.gasId !== input.gasId) input.customC = undefined;
   if (input.customC === null) input.customC = undefined;

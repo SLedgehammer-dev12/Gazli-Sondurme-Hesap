@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { projectCsv } from '../lib/csv';
 import { MAX_FILE_BYTES, projectFileName, serializeProject } from '../store/projectFile';
 import { currentRooms, MAX_ROOMS, useStore, type ProjectInfo } from '../store/useStore';
 
@@ -8,6 +9,15 @@ const FIELDS: { key: keyof ProjectInfo; label: string }[] = [
   { key: 'preparedBy', label: 'Hazırlayan' },
   { key: 'revision', label: 'Revizyon' },
 ];
+
+function download(content: string, type: string, name: string) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 /** Proje bilgisi, dosyası ve mahal listesi. Bilgiler rapora yazılır, hesaba girmez. */
 export default function ProjectCard() {
@@ -24,12 +34,13 @@ export default function ProjectCard() {
       activeRoom: s.activeRoom,
       scenarios: s.scenarios,
     });
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = projectFileName(s.project);
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    download(json, 'application/json', projectFileName(s.project));
+  };
+
+  const saveTable = () => {
+    const s = useStore.getState();
+    const name = projectFileName(s.project).replace(/\.json$/, '.csv');
+    download(projectCsv(currentRooms(s)), 'text/csv;charset=utf-8', name);
   };
 
   const open = async (file: File | undefined) => {
@@ -60,6 +71,9 @@ export default function ProjectCard() {
           </button>
           <button type="button" className="ghost small" onClick={save}>
             Dosyaya kaydet
+          </button>
+          <button type="button" className="ghost small" onClick={saveTable}>
+            Excel tablosu
           </button>
           <input
             ref={fileInput}

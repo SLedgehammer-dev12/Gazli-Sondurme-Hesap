@@ -1,4 +1,5 @@
 import {
+  DEFAULT_LEAK_EXPONENT,
   MAX_ALTITUDE_M,
   MAX_TEMP_C,
   MIN_TEMP_C,
@@ -186,9 +187,17 @@ export default function RoomCard({ name, onRename, onRemove, input, gas, set }: 
               onChange={(v) => set({ ventAirflowM3Min: v })}
             />
           </div>
+          <NumberField
+            label="Mahalin dayanabileceği basınç (Pa)"
+            value={input.enclosurePa ?? NaN}
+            above={0}
+            hint="Girilirse tahliye alanı NFPA 12 §5.6.2 ile hesaplanır; değeri yapı mühendisi verir"
+            onChange={(v) => set({ enclosurePa: v })}
+            onClear={() => set({ enclosurePa: undefined })}
+          />
         </details>
       )}
-      <h3>Sızdırmazlık</h3>
+      <h3>Sızdırmazlık ve tutma süresi</h3>
 
       <label className="field">
         <span>Mahal sızdırmazlığı</span>
@@ -205,6 +214,52 @@ export default function RoomCard({ name, onRename, onRemove, input, gas, set }: 
         hint={`standart minimum ${minHold} dk`}
         onChange={(v) => set({ holdTimeMin: v })}
       />
+      {gas.category !== 'co2' && (
+        <>
+          <NumberField
+            label="Korunan en yüksek nokta (m)"
+            value={input.protectedHeightM ?? NaN}
+            above={0}
+            problem={(input.protectedHeightM ?? 0) > input.H ? 'mahal yüksekliğini aşamaz' : null}
+            hint="Mahal döşemesinden en yüksek ekipmanın üstüne. Girilirse tutma süresi hesaplanır"
+            onChange={(v) => set({ protectedHeightM: v })}
+            onClear={() => set({ protectedHeightM: undefined })}
+          />
+          {input.protectedHeightM !== undefined && (
+            <>
+              <div className="row2">
+                <NumberField
+                  label="Ölçülen eşdeğer kaçak alanı (cm²)"
+                  value={input.leakAreaCm2 ?? NaN}
+                  above={0}
+                  hint="Kapı fanı testinden, 10 Pa; boşsa izin verilen kaçak gösterilir"
+                  onChange={(v) => set({ leakAreaCm2: v })}
+                  onClear={() => set({ leakAreaCm2: undefined })}
+                />
+                <NumberField
+                  label="Kaçak akış üssü n"
+                  value={input.leakExponent ?? DEFAULT_LEAK_EXPONENT}
+                  min={0.5}
+                  max={1}
+                  hint="Test raporundan"
+                  onChange={(v) => set({ leakExponent: v })}
+                />
+              </div>
+              <label className="field">
+                <span>Tutma süresince hava karıştıran cihaz çalışıyor mu?</span>
+                <select
+                  value={input.airMixing ?? ''}
+                  onChange={(e) => set({ airMixing: (e.target.value || undefined) as CalcInput['airMixing'] })}
+                >
+                  <option value="">Bilinmiyor (kısa olan süre alınır)</option>
+                  <option value="hayir">Hayır, klima ve fanlar duruyor</option>
+                  <option value="evet">Evet, hava sürekli karışıyor</option>
+                </select>
+              </label>
+            </>
+          )}
+        </>
+      )}
     </section>
   );
 }

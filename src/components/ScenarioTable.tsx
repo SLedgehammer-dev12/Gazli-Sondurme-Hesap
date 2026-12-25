@@ -1,4 +1,4 @@
-import { hazardLabel, type CalcInput } from '../lib/calc';
+import { hazardText, type CalcInput } from '../lib/calc';
 import { gasList } from '../data/validate';
 import { evaluate, verdict } from '../lib/evaluate';
 import { formatDecimal } from '../lib/parse';
@@ -69,7 +69,7 @@ export default function ScenarioTable({ current, scenarios, onLoad, onRemove }: 
               <th scope="row">
                 Şu anki giriş
                 <small>
-                  {current.gasId}, {hazardLabel(current.standard, current.hazard)}
+                  {current.gasId}, {hazardText(current)}
                 </small>
               </th>
               <ResultCells input={current} />

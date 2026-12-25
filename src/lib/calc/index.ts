@@ -3,13 +3,15 @@ import { calcInert } from './inert';
 import { calcCO2 } from './co2';
 import { MAX_ALTITUDE_M, MAX_TEMP_C, MIN_TEMP_C, netVolume } from './corrections';
 import { designValue } from './design';
-import { dischargeTimeS, ventAreaM2 } from './engineering';
+import { co2VentAreaM2, dischargeTimeS, ventAreaM2 } from './engineering';
+import { holdTime } from './holdTime';
 import type { CalcInput, CalcResult, GasDef } from './types';
 
 export * from './types';
 export {
   netVolume,
   altitudeFactor,
+  quantityAltitudeFactor,
   specificVolume,
   volumeBreakdown,
   inertLimitsAtAltitude,
@@ -52,7 +54,11 @@ export {
   VENT_MAX_VELOCITY_MS,
   type Advisory,
 } from './engineering';
+export { fuelLabel, fuelOptions, INERTING, OTHER_FUEL, type FuelValue } from './fuels';
+export { DEFAULT_LEAK_EXPONENT, interfaceHoldTimeS, mixedHoldTimeS, type HoldTimeParams } from './holdTime';
+export { climateImpact, type ClimateImpact } from './fgas';
 export { buildCalcSteps, type CalcStep } from './steps';
+import { fuelLabel, INERTING } from './fuels';
 import type { HazardDef, StandardId } from './types';
 import { hazardList } from '../../data/validate';
 
@@ -115,6 +121,18 @@ export function calculate(input: CalcInput, gas: GasDef, perCylinder?: number): 
   if ((input.openingAreaM2 ?? 0) > 0 && (input.openingHeightM ?? 0) > input.H) {
     throw new Error('Açıklık kotu mahal yüksekliğinden büyük olamaz');
   }
+  if (input.leakAreaCm2 !== undefined && !(input.leakAreaCm2 > 0 && Number.isFinite(input.leakAreaCm2))) {
+    throw new Error('Ölçülen kaçak alanı pozitif olmalı');
+  }
+  if (input.leakExponent !== undefined && !(input.leakExponent >= 0.5 && input.leakExponent <= 1)) {
+    throw new Error('Kaçak akış üssü n 0,5 ile 1 arasında olmalı');
+  }
+  if (input.protectedHeightM !== undefined && !(input.protectedHeightM > 0 && input.protectedHeightM <= input.H)) {
+    throw new Error('Korunan yükseklik sıfırdan büyük olmalı ve mahal yüksekliğini aşmamalı');
+  }
+  if (input.enclosurePa !== undefined && !(input.enclosurePa > 0 && Number.isFinite(input.enclosurePa))) {
+    throw new Error('Mahalin dayanabileceği basınç pozitif olmalı');
+  }
   if (!(netVolume(input) > 0)) {
     throw new Error('Net hacim sıfır veya negatif: geçirimsiz hacim mahal hacminden küçük olmalı');
   }
@@ -124,9 +142,7 @@ export function calculate(input: CalcInput, gas: GasDef, perCylinder?: number): 
   }
   const designC = input.customC ?? design.c;
   if (designC === null) {
-    throw new Error(
-      'A sınıfı derin/köz yangını için standart konsantrasyon vermez; uygulamaya özel test veya üretici verisindeki C değerini girin',
-    );
+    throw new Error(design.missing ?? 'Tasarım konsantrasyonu girin');
   }
   if (gas.category === 'co2' && designC < 34) {
     throw new Error("CO₂ tasarım konsantrasyonu %34'ün altında olamaz (NFPA 12 §5.3.2.1.2)");
@@ -140,6 +156,13 @@ export function calculate(input: CalcInput, gas: GasDef, perCylinder?: number): 
   // deşarj süresi + tahliye kapağı tahmini (şematik)
   result.dischargeTimeS = dischargeTimeS(gas.category, input.hazard);
   result.ventAreaM2 = ventAreaM2(result.vNet, result.designC, result.dischargeTimeS);
+  if (gas.category === 'co2' && input.enclosurePa !== undefined) {
+    // Derinde debi ayrıca ilk 2 dakika koşulunu da karşılamalıdır (§5.5.2.3).
+    const rate = Math.max((result.agentKg ?? 0) / (result.dischargeTimeS / 60), (result.firstTwoMinKg ?? 0) / 2);
+    result.ventAreaM2 = Math.ceil(co2VentAreaM2(rate, input.enclosurePa) * 1000) / 1000;
+    result.ventByStandard = true;
+  }
+  result.holdTime = holdTime(input, gas, result);
   result.designVerified = input.customC === undefined && design.verified;
   // S7: manuel C, tablo minimum tasarım değerinin altındaysa uyar
   if (input.customC !== undefined && input.customC < design.floorC) {
@@ -163,6 +186,14 @@ export function hazardsForStandard(std: StandardId): HazardDef[] {
 /** Tehlike kimliğini o standarttaki görünen etikete çevirir. */
 export function hazardLabel(std: StandardId, id: string): string {
   return hazardList.find((h) => h.standard === std && h.id === id)?.label ?? id;
+}
+
+/** Tehlike sınıfı; yakıta bağlı sınıflarda yakıtla birlikte. */
+export function hazardText(input: Pick<CalcInput, 'standard' | 'hazard' | 'fuel'>): string {
+  const label = hazardLabel(input.standard, input.hazard);
+  return input.fuel !== undefined && (input.hazard === 'B' || input.hazard === INERTING)
+    ? `${label} (${fuelLabel(input.fuel)})`
+    : label;
 }
 
 /** İlgili standardın tehlike tanımını verir. */

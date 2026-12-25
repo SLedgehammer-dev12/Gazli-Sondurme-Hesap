@@ -8,6 +8,7 @@ import gasesJson from './gases.json';
 import hazardsJson from './hazards.json';
 import cylindersJson from './cylinders.json';
 import co2MaterialsJson from './co2Materials.json';
+import fuelsJson from './fuels.json';
 import nozzlesJson from './nozzles.json';
 
 function fail(where: string, msg: string): never {
@@ -47,6 +48,7 @@ export function validateGas(raw: unknown, i: number): GasDef {
   for (const [h, c] of Object.entries(mec as Record<string, unknown>)) {
     if (!num(c) || c <= 0 || c >= 100) fail(`${where}.mec.${h}`, `geçersiz konsantrasyon ${String(c)}`);
   }
+  if (!num(g['gwp']) || g['gwp'] < 0) fail(`${where}.gwp`, 'sıfır veya pozitif sayı olmalı');
   if (g['category'] === 'halocarbon') {
     const hc = g['halocarbon'] as Record<string, unknown> | undefined;
     if (!hc || !num(hc['k1']) || !num(hc['k2']) || !num(hc['noael']) || !num(hc['loael'])) {
@@ -87,3 +89,23 @@ export const cylinderData = cylindersJson as {
 };
 
 export const nozzleData = nozzlesJson as { defaultModel: string; models: NozzleDef[] };
+
+/** [söndürme veya inertleme %, asgari tasarım %] */
+type FuelValues = Record<string, [number, number]>;
+interface FuelTable {
+  source: string;
+  values: FuelValues;
+}
+export const fuelData = fuelsJson as unknown as {
+  labels: Record<string, string>;
+  flame: Record<string, FuelTable>;
+  inertingIso: Record<string, FuelTable>;
+  inertingNfpa: Record<string, Record<string, number>>;
+};
+for (const [gasId, t] of [...Object.entries(fuelData.flame), ...Object.entries(fuelData.inertingIso)]) {
+  for (const [fuel, [c, design]] of Object.entries(t.values)) {
+    if (!fuelData.labels[fuel]) fail(`fuels.${gasId}`, `yakıt adı eksik: ${fuel}`);
+    if (!(c > 0 && design > c && design < 100))
+      fail(`fuels.${gasId}.${fuel}`, 'tasarım değeri söndürme değerinden büyük olmalı');
+  }
+}

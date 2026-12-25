@@ -285,7 +285,7 @@ describe('A-yuksek (yüksek risk) değeri', () => {
   });
   it('doğrulanmış ajanlarda standart yüksek-risk değerleriyle eşleşir', () => {
     expect(fm200.designC.EN15004!['A-yuksek']).toBe(8.5); // EN 15004-5
-    expect(ig55.designC.EN15004!['A-yuksek']).toBe(45.1); // ISO 14520-14
+    expect(ig55.designC.EN15004!['A-yuksek']).toBe(45.2); // EN 15004-9:2017
   });
 });
 

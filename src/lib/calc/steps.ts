@@ -125,8 +125,23 @@ export function buildCalcSteps(input: CalcInput, gas: GasDef, r: CalcResult): Ca
   if (r.dischargeTimeS !== undefined && r.ventAreaM2 !== undefined) {
     steps.push({
       no: steps.length + 1,
-      title: 'Deşarj süresi ve tahliye kapağı (şematik)',
-      detail: `t = ${r.dischargeTimeS} s · A_vent ≈ ${f(r.ventAreaM2, 3)} m² (EN ISO 21805 / NFPA §7.4 ile doğrulayın)`,
+      title: r.ventByStandard ? 'Deşarj süresi ve tahliye alanı' : 'Deşarj süresi ve tahliye kapağı (şematik)',
+      detail: r.ventByStandard
+        ? `t = ${r.dischargeTimeS} s · X = 239·Q/√P = ${f(r.ventAreaM2, 3)} m² (NFPA 12 §5.6.2.2, P = ${input.enclosurePa ?? 0} Pa)`
+        : `t = ${r.dischargeTimeS} s · A_vent ≈ ${f(r.ventAreaM2, 3)} m² (EN ISO 21805 ile doğrulayın)`,
+    });
+  }
+
+  if (r.holdTime) {
+    const t = r.holdTime;
+    steps.push({
+      no: steps.length + 1,
+      title: 'Tutma süresi (ISO 14520-1 Ek E)',
+      detail:
+        `Korunan yükseklik ${input.protectedHeightM ?? 0} m, süre sonunda en az %${f(t.minC)}, ` +
+        `${t.model === 'karisim' ? 'karışan hava' : 'inen arayüz'} modeli → ` +
+        (t.minutes === null ? '' : `t = ${f(t.minutes, 1)} dk · `) +
+        `${t.targetMin} dk için izin verilen kaçak ≤ ${t.maxLeakAreaCm2} cm²`,
     });
   }
 

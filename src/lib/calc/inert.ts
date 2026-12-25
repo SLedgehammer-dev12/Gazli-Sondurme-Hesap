@@ -1,7 +1,7 @@
 import {
-  altitudeFactor,
   inertLimitsAtAltitude,
   netVolume,
+  quantityAltitudeFactor,
   REFERENCE_TEMP_C,
   round2,
   round3,
@@ -28,7 +28,7 @@ export function calcInert(input: CalcInput, gas: GasDef, designC: number, perCyl
   const { k1, k2 } = gas.inertVolume;
   const S = specificVolume(k1, k2, input.tempC);
   const Sref = specificVolume(k1, k2, REFERENCE_TEMP_C);
-  const F = altitudeFactor(input.altitudeM);
+  const F = quantityAltitudeFactor(input.standard, input.altitudeM);
   const agentKg = (vNet / S) * Math.log(100 / (100 - designC)) * F;
   const agentM3 = agentKg * Sref;
   const achieved = achievedConcentration(input, gas, round2(agentM3), perCylinder);

@@ -1,10 +1,13 @@
 import {
   buildCalcSteps,
+  climateImpact,
   holdTimeAdvisory,
   isCo2Deep,
   minHoldTimeMin,
   type CalcInput,
+  type CalcResult,
   type CalcStep,
+  type GasDef,
 } from '../lib/calc';
 import type { OkEvaluation } from '../lib/evaluate';
 import { trText } from '../lib/format';
@@ -16,6 +19,51 @@ export function calcSteps(input: CalcInput, ev: OkEvaluation): CalcStep[] {
     title: trText(s.title),
     detail: trText(s.detail),
   }));
+}
+
+/** Kapı fanı ölçümüyle süre ve izin verilen kaçak. */
+export function holdTimeText(result: CalcResult): string | null {
+  const t = result.holdTime;
+  if (!t) return null;
+  if (t.maxLeakAreaCm2 === 0) return 'Korunan nokta mahalin en üstünde: gaz bu yükseklikte tutulamaz.';
+  const limit = `${formatDecimal(t.targetMin)} dk için izin verilen eşdeğer kaçak alanı en çok ${t.maxLeakAreaCm2} cm²`;
+  if (t.minutes === null) return `${limit}. Kapı fanı testiyle ölçün.`;
+  return `Tahmini tutma süresi ${formatDecimal(t.minutes)} dk, hedef ${formatDecimal(t.targetMin)} dk. ${limit}.`;
+}
+
+export const holdTimeFails = ({ holdTime: t }: CalcResult) =>
+  !!t && (t.maxLeakAreaCm2 === 0 || (t.minutes !== null && t.minutes < t.targetMin));
+
+function HoldTimeNote({ result }: { result: CalcResult }) {
+  const text = holdTimeText(result);
+  if (!text) return null;
+  const level = holdTimeFails(result) ? 'risk' : result.holdTime?.minutes == null ? 'uyari' : 'ok';
+  return (
+    <p className={`safety ${level}`}>
+      {text} ISO 14520-1 Ek E ön hesabı; fark basıncı sıfır varsayılır, sahadaki testin yerine geçmez.
+    </p>
+  );
+}
+
+/** Kurulu gazın çevre etkisi ve sızıntı kontrol aralığı. */
+export function climateText(gas: GasDef, result: CalcResult): string {
+  const gwp = gas.id === 'FK-5-1-12' ? "1'den küçük" : formatDecimal(gas.gwp);
+  const base = `Küresel ısınma değeri: ${gwp}${gas.odp ? `, ozon tüketme değeri: ${formatDecimal(gas.odp)}` : ''} (NFPA 2001:2025 Tablo A.4.6)`;
+  const kg = gas.category === 'halocarbon' ? (result.achieved?.installed ?? 0) : 0;
+  if (kg === 0 || gas.gwp <= 1) return `${base}.`;
+  const c = climateImpact(gas, kg);
+  const total = `${base}. Kurulu ${formatDecimal(kg)} kg gaz ${formatDecimal(c.tonnesCo2e)} ton CO₂ eşdeğeridir`;
+  if (!gas.id.startsWith('HFC-')) return `${total}.`;
+  if (!c.leakCheck) return `${total}; 5 tonun altında olduğu için periyodik sızıntı kontrolü gerekmez.`;
+  return (
+    `${total}. Sızıntı kontrolü en geç ${c.leakCheck.months} ayda bir, kaçak algılama sistemi varsa ${c.leakCheck.withDetection} ayda bir` +
+    ` (Florlu Sera Gazlarına İlişkin Yönetmelik md. 13).${c.detectionRequired ? ' Kaçak algılama sistemi zorunludur.' : ''}`
+  );
+}
+
+function ClimateNote({ gas, result }: { gas: GasDef; result: CalcResult }) {
+  if (gas.category === 'co2') return null;
+  return <p className="muted">{climateText(gas, result)}</p>;
 }
 
 /** Uyarıların tamamı, hesap adımları ve dayanaklar. */
@@ -78,10 +126,14 @@ export default function ResultDetails({ input, ev }: { input: CalcInput; ev: OkE
       )}
 
       <p className="muted">
-        Deşarj süresi (şematik): {result.dischargeTimeS} s · Tahliye kapağı (şematik): ≈{' '}
-        {formatDecimal(result.ventAreaM2!)} m² — EN ISO 21805 / NFPA 2001 §7.4'e göre doğrulayın.
+        Deşarj süresi: en çok {result.dischargeTimeS} s ·{' '}
+        {result.ventByStandard
+          ? `Tahliye alanı: ${formatDecimal(result.ventAreaM2!)} m² (NFPA 12 §5.6.2)`
+          : `Tahliye kapağı (şematik): ≈ ${formatDecimal(result.ventAreaM2!)} m², EN ISO 21805'e göre doğrulayın`}
       </p>
-      <p className={`safety ${holdAdvisory.level}`}>{holdAdvisory.message}</p>
+      <HoldTimeNote result={result} />
+      {result.holdTime?.minutes == null && <p className={`safety ${holdAdvisory.level}`}>{holdAdvisory.message}</p>}
+      <ClimateNote gas={gas} result={result} />
       <div className="steps">
         <h3>Hesap adımları</h3>
         <ol>

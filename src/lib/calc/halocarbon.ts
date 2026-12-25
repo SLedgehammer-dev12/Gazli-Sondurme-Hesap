@@ -1,4 +1,12 @@
-import { altitudeFactor, netVolume, round2, round3, round4, specificVolume, volumeBreakdown } from './corrections';
+import {
+  netVolume,
+  quantityAltitudeFactor,
+  round2,
+  round3,
+  round4,
+  specificVolume,
+  volumeBreakdown,
+} from './corrections';
 import { achievedConcentration } from './achieved';
 import type { CalcInput, CalcResult, GasDef } from './types';
 import { halocarbonSafety } from './safety';
@@ -13,7 +21,7 @@ export function calcHalocarbon(input: CalcInput, gas: GasDef, designC: number, p
   if (!gas.halocarbon) throw new Error(`${gas.id} halokarbon değil`);
   const vNet = netVolume(input);
   const S = specificVolume(gas.halocarbon.k1, gas.halocarbon.k2, input.tempC);
-  const F = altitudeFactor(input.altitudeM);
+  const F = quantityAltitudeFactor(input.standard, input.altitudeM);
   const agentKg = (vNet / S) * (designC / (100 - designC)) * F;
   const achieved = achievedConcentration(input, gas, round2(agentKg), perCylinder);
   return {
