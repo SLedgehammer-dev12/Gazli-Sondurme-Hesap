@@ -35,7 +35,7 @@
     "id": "B-inert",
     "standard": "NFPA2001",
     "label": "Yanıcı gaz veya patlama riski – inertleme",
-    "desc": "Söndürme sonrası yeniden parlama veya patlama olabilecek yanıcı gaz ve uçucu sıvılar (NFPA 2001 §7.2.3)",
+    "desc": "Söndürme sonrası yeniden parlama veya patlama olabilecek yanıcı gaz ve uçucu sıvılar (NFPA 2001 §7.2.3). Halokarbonda mahal sıcaklığı üreticinin izin verdiği aralıkta kalmalı (§7.2.3.4)",
     "method": "İnertleme konsantrasyonu × 1.1",
     "safetyFactor": 1.1
   },

@@ -3,7 +3,7 @@ import type { AchievedConcentration, CalcInput, SafetyLevel, SafetyStatus } from
 
 /**
  * Halokarbon: NOAEL/LOAEL kontrolü. Tasarım değeri değil, kurulu gazın en yüksek sıcaklıkta
- * ulaştığı konsantrasyon karşılaştırılır (ISO 14520-1 §5.2.2 Tablo 2, NFPA 2001 §4.3.2.3).
+ * ulaştığı konsantrasyon karşılaştırılır (ISO 14520-1 §5.2.2 Tablo 2, NFPA 2001 §4.3.2.4).
  */
 export function halocarbonSafety(
   input: Pick<CalcInput, 'occupied' | 'standard'>,

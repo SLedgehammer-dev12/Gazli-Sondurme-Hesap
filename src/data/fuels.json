@@ -1,5 +1,5 @@
 {
-  "_source": "Alev söndürme: ISO 14520 bölümlerinin 'other fuels' tabloları, [söndürme %, asgari tasarım %]. İnertleme: ISO 14520 bölümlerinin 'inerting' tabloları [inertleme %, asgari tasarım %] ve NFPA 2001:2022 Tablo A.7.2.3.1 [inertleme %; tasarım = × 1.1, §7.2.3.3].",
+  "_source": "Alev söndürme: ISO 14520 bölümlerinin 'other fuels' tabloları, [söndürme %, asgari tasarım %]. İnertleme: ISO 14520 bölümlerinin 'inerting' tabloları [inertleme %, asgari tasarım %] ve NFPA 2001:2025 Tablo A.7.2.3.1 [inertleme %; tasarım = × 1.1, §7.2.3.3].",
   "labels": {
     "aseton": "Aseton",
     "asetonitril": "Asetonitril",

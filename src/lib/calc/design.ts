@@ -61,7 +61,10 @@ export function designValue(input: DesignInput, gas: GasDef): DesignValue | null
       ? gas.designCManualActuation?.[input.hazard]
       : undefined;
   const c = manual ?? table[input.hazard];
-  return c === undefined ? null : { c, floorC: c, verified };
+  if (c === undefined) return null;
+  // EN bölümü elimizde olmayan gazlarda değer ISO karşılığından gelir.
+  const source = !verified && input.standard === 'EN15004' ? gas.designEdition : undefined;
+  return { c, floorC: c, verified, ...(source && { source }) };
 }
 
 /** Yakıta bağlı sınıflar: inertleme ve heptan dışındaki B sınıfı. */
@@ -102,6 +105,6 @@ export function designTrace(input: DesignInput, gas: GasDef): string | null {
     return `MEC %${a} × ${factor} = %${pct(a * factor)}${b === undefined ? '' : `; en az heptan MEC %${b}`}`;
   }
   if (input.hazard === 'A-yuksek') return 'yüzey A ile 0.95 × B tasarım değerinin büyüğü';
-  const mec = gas.mec[input.hazard];
+  const mec = ((input.standard === 'EN15004' ? gas.mecEn : undefined) ?? gas.mec)[input.hazard];
   return mec === undefined ? null : `MEC %${mec} × 1.3 = %${pct(mec * 1.3)}`;
 }

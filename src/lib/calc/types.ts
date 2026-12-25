@@ -75,11 +75,14 @@ export interface GasDef {
   unverifiedDesign?: Partial<Record<StandardId, string[]>>;
   /** mec[%] – EN/ISO minimum söndürme konsantrasyonu (A yüzey, B) */
   mec: Record<string, number>;
+  /** EN 15004 bölümü ISO'dan farklı değer veriyorsa mec yerine kullanılır. */
+  mecEn?: Record<string, number>;
   /** mecNfpa[%] – NFPA 2001 MEC (A yüzey: Tablo A.7.2.2.3(b), B: heptan, Tablo A.7.2.2.2.1) */
   mecNfpa?: Record<string, number>;
   source: string;
   sourceNfpa?: string;
-  /** 100 yıllık küresel ısınma değeri – NFPA 2001:2022 Tablo A.4.6 (FK-5-1-12'de "<1" yerine 1). */
+  sourceEn?: string;
+  /** 100 yıllık küresel ısınma değeri – NFPA 2001:2025 Tablo A.4.6 (FK-5-1-12'de "<1" yerine 1). */
   gwp: number;
   /** Ozon tüketme değeri – aynı tablo; yoksa 0. */
   odp?: number;

@@ -48,7 +48,7 @@ function HoldTimeNote({ result }: { result: CalcResult }) {
 /** Kurulu gazın çevre etkisi ve sızıntı kontrol aralığı. */
 export function climateText(gas: GasDef, result: CalcResult): string {
   const gwp = gas.id === 'FK-5-1-12' ? "1'den küçük" : formatDecimal(gas.gwp);
-  const base = `Küresel ısınma değeri: ${gwp}${gas.odp ? `, ozon tüketme değeri: ${formatDecimal(gas.odp)}` : ''} (NFPA 2001:2022 Tablo A.4.6)`;
+  const base = `Küresel ısınma değeri: ${gwp}${gas.odp ? `, ozon tüketme değeri: ${formatDecimal(gas.odp)}` : ''} (NFPA 2001:2025 Tablo A.4.6)`;
   const kg = gas.category === 'halocarbon' ? (result.achieved?.installed ?? 0) : 0;
   if (kg === 0 || gas.gwp <= 1) return `${base}.`;
   const c = climateImpact(gas, kg);

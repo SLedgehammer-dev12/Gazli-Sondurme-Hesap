@@ -20,6 +20,12 @@ export interface FuelValue {
   verified: boolean;
 }
 
+/**
+ * EN 15004-7 ve -9 (2017), ISO'nun bu tablolarını "doğrulayacak veri yok" gerekçesiyle çıkardı;
+ * EN seçiliyken ISO değeri de önerilmez.
+ */
+const REMOVED_IN_EN: Record<string, string> = { 'IG-01': INERTING, 'IG-55': 'B' };
+
 /** Ondalık bir basamağa yukarı yuvarlar (tasarım değeri aşağı yuvarlanmaz). */
 const ceil1 = (x: number) => Math.ceil(x * 10 - 1e-9) / 10;
 
@@ -38,8 +44,10 @@ export function fuelOptions(gas: GasDef, standard: StandardId, hazard: string): 
   let list: FuelValue[] = [];
   if (hazard === INERTING && standard === 'NFPA2001') {
     list = Object.entries(fuelData.inertingNfpa[gas.id] ?? {}).map(([id, c]) =>
-      make(id, c, ceil1(c * INERTING_FACTOR), 'NFPA 2001:2022 Tablo A.7.2.3.1', true),
+      make(id, c, ceil1(c * INERTING_FACTOR), 'NFPA 2001:2025 Tablo A.7.2.3.1', true),
     );
+  } else if (standard === 'EN15004' && REMOVED_IN_EN[gas.id] === hazard) {
+    list = [];
   } else if (hazard === INERTING || hazard === 'B') {
     const table = (hazard === 'B' ? fuelData.flame : fuelData.inertingIso)[gas.id];
     // NFPA ve EN metinlerinde bu yakıt tabloları yok; ISO değeri doğrulanmadı işaretiyle kullanılır.

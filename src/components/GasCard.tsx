@@ -154,7 +154,7 @@ export default function GasCard({ input, gas, set, setStandard }: Props) {
         </select>
         <small>
           {gas.formula} · Mol kütlesi {formatDecimal(gas.molarMass)} g/mol · {gasRef(gas, input.standard)} kapsamında ·{' '}
-          {trText((input.standard === 'NFPA2001' ? gas.sourceNfpa : undefined) ?? gas.source)}
+          {trText({ NFPA2001: gas.sourceNfpa, EN15004: gas.sourceEn }[input.standard as string] ?? gas.source)}
         </small>
       </label>
       {input.standard === 'NFPA2001' && input.hazard === 'A-yuzey' && (
@@ -187,7 +187,7 @@ export default function GasCard({ input, gas, set, setStandard }: Props) {
       )}
       {design && !design.verified && input.customC === undefined && design.c !== null && (
         <p className="warnbox">
-          <b>DOĞRULANMADI:</b> Bu gaz ve tehlike sınıfı için seçili standartta tablo değeri yok.
+          <b>DOĞRULANMADI:</b> Değer, seçili standardın kendi tablosundan doğrulanamadı.
           {design.source && ` Değer ${design.source} kaynağından alındı.`} UL/FM listeleme veya üretici verisiyle
           doğrulamadan projede kullanmayın.
         </p>

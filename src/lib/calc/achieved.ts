@@ -48,10 +48,10 @@ export function achievedConcentration(
   };
 }
 
-// NFPA 2001:2022 Tablo 4.3.2.3(b), (c): [konsantrasyon %, izin verilen en uzun maruziyet dk]
+// NFPA 2001:2025 Tablo 4.3.2.4(b), (c): [konsantrasyon %, izin verilen en uzun maruziyet dk]
 const EXPOSURE: Record<string, { table: string; rows: [number, number][] }> = {
   'HFC-125': {
-    table: '4.3.2.3(b)',
+    table: '4.3.2.4(b)',
     rows: [
       [11.5, 5],
       [12, 1.67],
@@ -61,7 +61,7 @@ const EXPOSURE: Record<string, { table: string; rows: [number, number][] }> = {
     ],
   },
   'HFC-227ea': {
-    table: '4.3.2.3(c)',
+    table: '4.3.2.4(c)',
     rows: [
       [10.5, 5],
       [11, 1.13],

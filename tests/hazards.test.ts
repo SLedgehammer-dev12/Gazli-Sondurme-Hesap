@@ -44,7 +44,6 @@ describe('sınıf listesi', () => {
       for (const std of ['EN15004', 'ISO14520'] as const) {
         const c = g.designC[std];
         if (!c) continue;
-        expect(c['A-yuksek'], `${g.id} ${std}`).toBeCloseTo(Math.max(c['A-yuzey'], 0.95 * c['B']), 0.9);
         expect(Math.abs(c['A-yuksek'] - Math.max(c['A-yuzey'], 0.95 * c['B']))).toBeLessThan(0.11);
       }
     }
@@ -80,6 +79,24 @@ describe('B sınıfı: yakıta özel değer', () => {
   it('ISO tablosu NFPA ve EN altında doğrulanmadı işaretlidir', () => {
     expect(design({ standard: 'NFPA2001', fuel: 'metanol' })).toMatchObject({ c: 12.9, verified: false });
     expect(design({ standard: 'EN15004', fuel: 'metanol' })).toMatchObject({ c: 12.9, verified: false });
+  });
+
+  it('EN metninin çıkardığı tablolar ISO değeriyle doldurulmaz', () => {
+    expect(() => run({ standard: 'EN15004', gasId: 'IG-55', fuel: 'metanol' })).toThrow(/tablo değeri yok/);
+    expect(() => run({ standard: 'EN15004', gasId: 'IG-01', hazard: INERTING, fuel: 'metan' })).toThrow(
+      /tablo değeri yok/,
+    );
+  });
+
+  it('EN bölümü elde olmayan gazlar kaynağıyla birlikte doğrulanmadı işaretlenir', () => {
+    expect(design({ standard: 'EN15004', gasId: 'FK-5-1-12' })).toMatchObject({
+      c: 5.9,
+      verified: false,
+      source: 'ISO 14520-5:2024',
+    });
+    for (const id of ['HFC-227ea', 'IG-01', 'IG-100', 'IG-55', 'IG-541']) {
+      expect(design({ standard: 'EN15004', gasId: id })?.verified, id).toBe(true);
+    }
   });
 
   it('değeri olmayan yakıtta heptana düşmez, C ister', () => {

@@ -127,8 +127,9 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
 
 ## Kaynak standartlar ve telif
 
-Değerler satın alınmış standart baskılarına göre doğrulanmıştır (NFPA 2001:2022, NFPA 12:2022,
-ISO 14520 serisi, EN 15004 serisi). **Telifli standart PDF'leri bu depoda yer almaz**;
+Değerler satın alınmış standart baskılarına göre doğrulanmıştır (NFPA 2001:2025, NFPA 12:2022,
+ISO 14520 serisi, EN 15004-1, -5, -7, -8, -9 ve -10). EN 15004-2, -4, -6 ve -11 elde olmadığından bu gazların EN
+değerleri ISO karşılığından alınır ve uygulamada DOĞRULANMADI işaretlenir. **Telifli standart PDF'leri bu depoda yer almaz**;
 referans dosyalar yalnızca yerel çalışma ortamında tutulur.
 
 ## Lisans
