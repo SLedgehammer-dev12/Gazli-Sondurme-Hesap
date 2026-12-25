@@ -171,7 +171,7 @@ describe('3D görünüm kontrolleri', () => {
   it('pano ve duvar seçenekleri açılıp kapatılabilir', () => {
     render(<App />);
     for (const [label, initial] of [
-      [/Elektrik panoları/, true],
+      [/Mahal içi donanım/, true],
       [/^Personel$/, true],
       [/^Çatı$/, true],
       [/Duvar ve tavanı kapat/, false],
@@ -181,6 +181,18 @@ describe('3D görünüm kontrolleri', () => {
       fireEvent.click(box);
       expect(box.checked).toBe(!initial);
     }
+  });
+
+  it('mahal tipi tehlike sınıfını izler, elle seçim onu geçersiz kılar', () => {
+    render(<App />);
+    const room = screen.getByLabelText<HTMLSelectElement>(/Mahal tipi/);
+    const shown = () => room.selectedOptions[0].textContent;
+    expect(shown()).toBe('Otomatik: Elektrik pano odası');
+    fireEvent.change(screen.getByLabelText(/Tehlike sınıfı/), { target: { value: 'B' } });
+    expect(shown()).toBe('Otomatik: Yanıcı sıvı deposu');
+    fireEvent.change(room, { target: { value: 'arsiv' } });
+    fireEvent.change(screen.getByLabelText(/Tehlike sınıfı/), { target: { value: 'A-yuzey' } });
+    expect(shown()).toBe('Kâğıt arşivi');
   });
 
   it('kamera görünümü seçilir', () => {

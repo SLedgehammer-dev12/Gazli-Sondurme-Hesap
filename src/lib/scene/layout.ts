@@ -1,89 +1,172 @@
 /**
- * Pano odası ve tüp bankı yerleşimi (SAF hesap, yalnızca görsel).
+ * Mahal donanımı, tüp odası, çatı ve personel yerleşimi (SAF hesap, yalnızca görsel).
  * Buradaki hiçbir ölçü gaz hesabına girmez.
  */
 import type { PipeSeg, V3 } from './geometry';
 
-// ---------------------------------------------------------------- pano odası
+// ---------------------------------------------------------------- mahal donanımı
 
-export const CABINET_W = 0.8;
-export const CABINET_D = 0.6;
-/** Pano önünde bırakılan çalışma koridoru (m). */
-export const AISLE = 1.4;
-/** Mahal içi kenar boşluğu: pano sırası yan duvarlara bu kadar yaklaşır (m). */
-const SIDE_GAP = 0.7;
-const BACK_GAP = 0.08;
-/** Uzun sıralar bu kadar panoda bir geçişle bölünür. */
-const GROUP = 12;
-const MAX_CABINETS = 900;
+/** 3D'de çizilen mahal tipi (temsili; hesaba girmez). */
+export type RoomKind = 'pano' | 'veri' | 'depo' | 'arsiv' | 'sivi' | 'toz';
 
-export interface Cabinet {
-  x: number;
-  z: number;
-  /** Ön yüz tipi: 0 ana giriş, 1 PLC/HMI, 2 çekmeceli MCC, 3 düz kapı */
-  variant: 0 | 1 | 2 | 3;
+export const ROOM_LABEL: Record<RoomKind, string> = {
+  pano: 'Elektrik pano odası',
+  veri: 'Veri merkezi',
+  depo: 'Malzeme deposu',
+  arsiv: 'Kâğıt arşivi',
+  sivi: 'Yanıcı sıvı deposu',
+  toz: 'Toz toplama odası',
+};
+
+const KIND_OF_HAZARD: Record<string, RoomKind> = {
+  'A-yuzey': 'depo',
+  'A-derin': 'arsiv',
+  'A-yuksek': 'veri',
+  B: 'sivi',
+  'C-elektrik': 'pano',
+  Surface: 'sivi',
+  Deep: 'pano',
+  'Deep-arsiv': 'arsiv',
+  'Deep-toz': 'toz',
+};
+
+/** Tehlike sınıfını temsil eden mahal tipi; tanımsız sınıfta null. */
+export const roomKindForHazard = (hazard: string): RoomKind | null => KIND_OF_HAZARD[hazard] ?? null;
+
+interface UnitSpec {
+  /** Birim genişliği (L boyunca), dar odada `minW` değerine kadar küçülür (m) */
+  w: number;
+  minW: number;
+  /** Derinlik (m) */
+  d: number;
+  /** En çok ve en az yükseklik (m) */
+  h: number;
+  minH: number;
+  /** Tavanla birim arasında bırakılan boşluk (m) */
+  headroom: number;
+  /** Birim önündeki koridor (m) */
+  aisle: number;
+  /** Uzun sıralar bu kadar birimde bir geçişle bölünür */
+  group: number;
+  /** Görünüş tiplerinin sıra boyunca dizilişi */
+  variants: number[];
 }
 
-export interface PanelRow {
+export const UNIT: Record<RoomKind, UnitSpec> = {
+  // 0 ana giriş, 1 PLC/HMI, 2 çekmeceli MCC, 3 düz kapı
+  pano: {
+    w: 0.8,
+    minW: 0.8,
+    d: 0.6,
+    h: 2.1,
+    minH: 1.2,
+    headroom: 0.4,
+    aisle: 1.4,
+    group: 12,
+    variants: [0, 3, 1, 2, 2, 3],
+  },
+  // 0 sunucu, 1 ağ, 2 depolama
+  veri: {
+    w: 0.6,
+    minW: 0.6,
+    d: 1.1,
+    h: 2.1,
+    minH: 1.2,
+    headroom: 0.4,
+    aisle: 1.4,
+    group: 14,
+    variants: [0, 0, 2, 0, 1, 2],
+  },
+  depo: { w: 2.7, minW: 1.2, d: 1, h: 4.6, minH: 1.4, headroom: 0.6, aisle: 1.8, group: 4, variants: [0, 1, 2] },
+  arsiv: { w: 1, minW: 0.8, d: 0.45, h: 2.25, minH: 1.2, headroom: 0.5, aisle: 1.2, group: 8, variants: [0, 1, 2, 3] },
+  // 0 dört varil, 1 IBC tank, 2 iki kat varil
+  sivi: {
+    w: 1.45,
+    minW: 1.35,
+    d: 1.3,
+    h: 2.15,
+    minH: 1.3,
+    headroom: 0.6,
+    aisle: 1.6,
+    group: 5,
+    variants: [0, 1, 2, 0, 1],
+  },
+  toz: { w: 2.4, minW: 1.6, d: 1.5, h: 4.2, minH: 2, headroom: 0.5, aisle: 1.6, group: 3, variants: [0] },
+};
+
+/** Mahal içi kenar boşluğu: sıra yan duvarlara bu kadar yaklaşır (m). */
+const SIDE_GAP = 0.7;
+const BACK_GAP = 0.08;
+const MAX_UNITS = 900;
+
+export interface RoomUnit {
+  x: number;
+  z: number;
+  variant: number;
+}
+
+export interface UnitRow {
   z: number;
   x0: number;
   x1: number;
 }
 
-export interface PanelRoom {
-  cabinets: Cabinet[];
-  /** Kesintisiz pano grupları (kablo tavası ve yalıtkan paspas için). */
-  rows: PanelRow[];
-  cabinetH: number;
-  /** Kablo tavası kotu (mahal tabanından); tavanla arası yetmezse null. */
+export interface RoomPlan {
+  kind: RoomKind;
+  units: RoomUnit[];
+  /** Kesintisiz birim grupları (kablo tavası, zemin çizgisi vb. için). */
+  rows: UnitRow[];
+  unitW: number;
+  unitD: number;
+  unitH: number;
+  /** Kablo tavası kotu (mahal tabanından); tava yoksa veya tavanla arası yetmezse null. */
   trayY: number | null;
 }
 
-const VARIANTS: Cabinet['variant'][] = [0, 3, 1, 2, 2, 3];
-
-/** Panolar L boyunca sıralanır, önleri kapıya (+Z) bakar; ilk sıra arka duvara dayanır. */
-export function panelRoomLayout(l: number, w: number, h: number): PanelRoom {
-  const cabinetH = Math.min(2.1, h - 0.4);
-  const empty: PanelRoom = { cabinets: [], rows: [], cabinetH: 0, trayY: null };
+/** Birimler L boyunca sıralanır, önleri kapıya (+Z) bakar; ilk sıra arka duvara dayanır. */
+export function roomLayout(kind: RoomKind, l: number, w: number, h: number): RoomPlan {
+  const u = UNIT[kind];
+  const unitH = Math.min(u.h, h - u.headroom);
   const usable = l - 2 * SIDE_GAP;
-  if (cabinetH < 1.2 || usable < CABINET_W || w < CABINET_D + BACK_GAP + 0.9) return empty;
+  const unitW = Math.min(u.w, Math.max(u.minW, usable));
+  const plan: RoomPlan = { kind, units: [], rows: [], unitW, unitD: u.d, unitH, trayY: null };
+  if (unitH < u.minH || usable < unitW || w < u.d + BACK_GAP + 0.9) return plan;
 
   const zs: number[] = [];
-  for (let z = -w / 2 + BACK_GAP + CABINET_D / 2; ; z += CABINET_D + AISLE) {
+  for (let z = -w / 2 + BACK_GAP + u.d / 2; ; z += u.d + u.aisle) {
     // ilk sıra küçük odada da çizilir; sonrakiler kapı önünde koridor bırakmalı
-    if (zs.length > 0 && w / 2 - (z + CABINET_D / 2) < AISLE) break;
+    if (zs.length > 0 && w / 2 - (z + u.d / 2) < u.aisle) break;
     zs.push(z);
   }
 
-  // sıra boyunca yuva düzeni: GROUP pano + 1.2 m geçiş
+  // sıra boyunca yuva düzeni: `group` birim + 1.2 m geçiş
   const slots: number[][] = [[]];
   const crossAisle = 1.2;
   let cursor = 0;
-  while (cursor + CABINET_W <= usable + 1e-9) {
+  while (cursor + unitW <= usable + 1e-9) {
     const g = slots[slots.length - 1];
-    if (g.length === GROUP) {
-      if (cursor + crossAisle + CABINET_W * 3 > usable) break;
+    if (g.length === u.group) {
+      if (cursor + crossAisle + unitW * Math.min(3, u.group) > usable) break;
       cursor += crossAisle;
       slots.push([]);
       continue;
     }
     g.push(cursor);
-    cursor += CABINET_W;
+    cursor += unitW;
   }
   const last = slots[slots.length - 1];
-  const x0 = -(last[last.length - 1] + CABINET_W) / 2;
+  const x0 = -(last[last.length - 1] + unitW) / 2;
 
-  const cabinets: Cabinet[] = [];
-  const rows: PanelRow[] = [];
   for (const [ri, z] of zs.entries()) {
-    if (cabinets.length >= MAX_CABINETS) break;
+    if (plan.units.length >= MAX_UNITS) break;
     let i = ri;
     for (const g of slots) {
-      rows.push({ z, x0: x0 + g[0], x1: x0 + g[g.length - 1] + CABINET_W });
-      for (const s of g) cabinets.push({ x: x0 + s + CABINET_W / 2, z, variant: VARIANTS[i++ % VARIANTS.length] });
+      plan.rows.push({ z, x0: x0 + g[0], x1: x0 + g[g.length - 1] + unitW });
+      for (const s of g) plan.units.push({ x: x0 + s + unitW / 2, z, variant: u.variants[i++ % u.variants.length] });
     }
   }
-  return { cabinets, rows, cabinetH, trayY: h - cabinetH >= 0.8 ? cabinetH + 0.35 : null };
+  if ((kind === 'pano' || kind === 'veri') && h - unitH >= 0.8) plan.trayY = unitH + 0.35;
+  return plan;
 }
 
 /** Eşit aralıklı merkez konumları: [-len/2, len/2] aralığını en çok `pitch` adımla böler. */
@@ -273,7 +356,7 @@ export function alongPath(path: V3[], t: number): { position: V3; yaw: number } 
 
 /**
  * Personel: insanlı mahalde kapıya yakın koridorda en çok iki kişi, tüp odasında bir kişi.
- * Koridor kapı duvarı boyunca engelsizdir; tahliye yolu panoların içinden geçmez.
+ * Koridor kapı duvarı boyunca engelsizdir; tahliye yolu donanımın içinden geçmez.
  */
 export function personnelLayout(s: {
   l: number;
@@ -284,11 +367,13 @@ export function personnelLayout(s: {
   roomBottom: number;
   groundY: number;
   doorX: number | null;
-  rows: PanelRow[];
+  rows: UnitRow[];
+  /** Sıradaki birimlerin derinliği */
+  unitD: number;
   store: StoreRoom | null;
 }): Person[] {
   const people: Person[] = [];
-  const rowFront = s.rows.length > 0 ? Math.max(...s.rows.map((r) => r.z)) + CABINET_D / 2 : -s.w / 2;
+  const rowFront = s.rows.length > 0 ? Math.max(...s.rows.map((r) => r.z)) + s.unitD / 2 : -s.w / 2;
   if (s.occupied && s.doorX !== null && s.h >= 1.9 && s.w / 2 - rowFront >= 1.2) {
     const { doorX } = s;
     const z = rowFront + 0.6;

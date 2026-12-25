@@ -32,6 +32,8 @@ This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - Deşarjda nozullardan çıkan gaz bulutu görünür. Genel, İçeriden, Üstten ve Tüp odası görünümleri eklendi.
 - Trapez sac beşik çatı eklendi; maket görünümünde yalnız bir ucu çizilir, "Çatı" ile kapatılır.
 - Personel eklendi. İnsanlı mahalde deşarj komutunda önce personel çıkar, gaz sonra boşalır (süreler şematiktir).
+- 3D mahal, seçilen tehlike sınıfına göre değişir: elektrik pano odası, veri merkezi, malzeme deposu, kâğıt arşivi,
+  yanıcı sıvı deposu, toz toplama odası. "Mahal tipi" ile elle de seçilir; hesaba girmez.
 - Yükseltilmiş döşeme ve asma tavan alanları formda sürekli açık; asma tavan ızgarası 3D'de görünür.
 - Kamera mahal ölçüsüne uyar; sahne hareketsizken ekran kartı çalışmaz. Korunmayan boşluğa boru çizilmez.
 

@@ -42,7 +42,7 @@ Terminal ile:
 npm install      # bağımlılıklar (ilk sefer)
 npm run dev      # http://localhost:5173
 npm run electron # masaüstü kabuğunda çalıştır (önce npm run build)
-npm test         # 390 test (birim + fonksiyonel)
+npm test         # 398 test (birim + fonksiyonel)
 npm run lint     # ESLint (type-aware)
 npm run format   # Prettier ile biçimlendir
 npm run test:coverage  # kapsam raporu + eşik kontrolü (coverage/)
@@ -114,7 +114,7 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
 - `src/data/cylinders.json` – halokarbon tüpler hacim (L), inert tüpler m³;
   halokarbon kapasitesi gaz dolum yoğunluğundan hesaplanır
 - `src/lib/scene/layout.ts` – pano odası, tüp odası, çatı, personel ve kamera yerleşimi (saf, testli)
-- `src/components/Scene3D.tsx`, `src/components/scene/` – 3D pano odası, tüp odası, borulama ve deşarj bulutu
+- `src/components/Scene3D.tsx`, `src/components/scene/` – 3D mahal (tehlike sınıfına göre), tüp odası, borulama ve deşarj bulutu
   (temsilidir; hesaba girmez)
 - `src/App.tsx` – 6 adımlı wizard (standart → mahal → tehlike/gaz → sonuç → 3D → karşılaştırma)
 - `electron/` – masaüstü kabuğu (`main.cjs`, `preload.cjs`); `electron-builder.yml` – paketleme;

@@ -1,20 +1,21 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { AISLE, CABINET_D, CABINET_W, type PanelRoom } from '../../lib/scene/layout';
+import { UNIT, type RoomPlan } from '../../lib/scene/layout';
 import { between, Instances, useDisposable, type Kit, type Placement } from './Instances';
-import { cabinetFront } from './textures';
+import { cabinetFront, rackFront } from './textures';
 
 const TRAY_W = 0.4;
 const CABLES = ['#1f2327', '#2b2f33', '#c2551b', '#3a3f45', '#1f2327', '#5b6168', '#20407a'];
 
-/** Elektrik panoları, kablo tavaları ve yalıtkan paspaslar. `y` mahal taban kotudur. */
-export default function PanelRoomEquipment({ plan, y, kit }: { plan: PanelRoom; y: number; kit: Kit }) {
-  const { cabinets, rows, cabinetH, trayY } = plan;
+/** Elektrik panoları veya sunucu kabinleri, kablo tavaları ve (pano önünde) yalıtkan paspaslar. `y` mahal taban kotudur. */
+export default function PanelRoomEquipment({ plan, y, kit }: { plan: RoomPlan; y: number; kit: Kit }) {
+  const { units: cabinets, rows, unitW, unitD, unitH: cabinetH, trayY } = plan;
+  const racks = plan.kind === 'veri';
 
   const fronts = useDisposable(
     () =>
       [0, 1, 2, 3].map((v) => {
-        const { map, emissive } = cabinetFront(v);
+        const { map, emissive } = racks ? rackFront(v) : cabinetFront(v);
         return new THREE.MeshStandardMaterial({
           map,
           emissiveMap: emissive,
@@ -24,56 +25,56 @@ export default function PanelRoomEquipment({ plan, y, kit }: { plan: PanelRoom; 
           metalness: 0.15,
         });
       }),
-    [],
+    [racks],
   );
   const res = useDisposable(
     () => ({
       plane: new THREE.PlaneGeometry(1, 1),
-      body: new THREE.MeshStandardMaterial({ color: '#c9cdc9', roughness: 0.5, metalness: 0.2 }),
+      body: new THREE.MeshStandardMaterial({ color: racks ? '#1d2125' : '#c9cdc9', roughness: 0.5, metalness: 0.2 }),
       line: new THREE.MeshStandardMaterial({ color: '#e8b400', roughness: 0.6 }),
       mat: new THREE.MeshStandardMaterial({ color: '#23282a', roughness: 0.95 }),
     }),
-    [],
+    [racks],
   );
 
   const items = useMemo(() => {
     const plinth = 0.1;
     const bodyH = cabinetH - plinth;
-    const zf = CABINET_D / 2;
+    const zf = unitD / 2;
     return {
       bodies: cabinets.map((c): Placement => ({
         p: [c.x, y + plinth + bodyH / 2, c.z],
-        s: [CABINET_W - 0.008, bodyH, CABINET_D],
+        s: [unitW - 0.008, bodyH, unitD],
       })),
       plinths: cabinets.map((c): Placement => ({
         p: [c.x, y + plinth / 2, c.z],
-        s: [CABINET_W - 0.02, plinth, CABINET_D - 0.05],
+        s: [unitW - 0.02, plinth, unitD - 0.05],
       })),
       fronts: [0, 1, 2, 3].map((v) =>
         cabinets
           .filter((c) => c.variant === v)
           .map((c): Placement => ({
             p: [c.x, y + plinth + bodyH / 2, c.z + zf + 0.004],
-            s: [CABINET_W - 0.03, bodyH - 0.02, 1],
+            s: [unitW - 0.03, bodyH - 0.02, 1],
           })),
       ),
       handles: cabinets
-        .filter((c) => c.variant !== 2)
+        .filter((c) => racks || c.variant !== 2)
         .map((c): Placement => ({
-          p: [c.x + CABINET_W / 2 - 0.09, y + plinth + bodyH * 0.52, c.z + zf + 0.025],
+          p: [c.x + unitW / 2 - 0.09, y + plinth + bodyH * 0.52, c.z + zf + 0.025],
           s: [0.028, 0.17, 0.04],
         })),
       // paspasın önünde sarı yürüyüş çizgisi
-      lines: rows.map((r): Placement => ({
+      lines: (racks ? [] : rows).map((r): Placement => ({
         p: [(r.x0 + r.x1) / 2, y + 0.005, r.z + zf + 0.95],
         s: [r.x1 - r.x0, 0.006, 0.06],
       })),
-      mats: rows.map((r): Placement => ({
+      mats: (racks ? [] : rows).map((r): Placement => ({
         p: [(r.x0 + r.x1) / 2, y + 0.006, r.z + zf + 0.45],
-        s: [r.x1 - r.x0, 0.012, Math.min(0.8, AISLE - 0.4)],
+        s: [r.x1 - r.x0, 0.012, Math.min(0.8, UNIT.pano.aisle - 0.4)],
       })),
     };
-  }, [cabinets, rows, cabinetH, y]);
+  }, [cabinets, rows, unitW, unitD, cabinetH, racks, y]);
 
   const tray = useMemo(() => {
     const rails: Placement[] = [];

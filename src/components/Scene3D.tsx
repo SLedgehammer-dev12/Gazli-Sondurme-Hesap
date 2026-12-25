@@ -19,18 +19,19 @@ import {
   bankLayout,
   cameraPose,
   cylinderShape,
-  panelRoomLayout,
   personnelLayout,
   roofLayout,
+  roomLayout,
   storeRoomLayout,
   type SceneDims,
+  type RoomKind,
   type SceneView,
 } from '../lib/scene/layout';
 import Bank from './scene/Bank';
 import Building from './scene/Building';
 import GasCloud from './scene/GasCloud';
 import { createKit, Instances, Pipes, useDisposable, type Placement } from './scene/Instances';
-import PanelRoomEquipment from './scene/PanelRoom';
+import RoomEquipment from './scene/RoomEquipment';
 import People, { EVACUATION_S } from './scene/People';
 import StoreRoomShell from './scene/StoreRoom';
 import { concreteTexture } from './scene/textures';
@@ -88,6 +89,8 @@ export interface Scene3DProps {
   closed: boolean;
   /** Pano, kablo tavası ve paspaslar */
   equipment: boolean;
+  /** Çizilen mahal tipi */
+  roomKind: RoomKind;
   roof: boolean;
   /** Personel çizilsin mi; mahal içindekiler yalnız `occupied` iken */
   people: boolean;
@@ -199,7 +202,8 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
     return { map, mat: new THREE.MeshStandardMaterial({ map, roughness: 0.95 }) };
   }, []);
 
-  const panels = useMemo(() => panelRoomLayout(l, w, h), [l, w, h]);
+  const { roomKind } = p;
+  const room = useMemo(() => roomLayout(roomKind, l, w, h), [roomKind, l, w, h]);
   const shape = cylinderShape(p.cylId);
   const riserX = -(l / 2 + wt + 0.16);
   const bank = useMemo(() => bankLayout(p.cylCount, shape, w, riserX, y0), [p.cylCount, shape, w, riserX, y0]);
@@ -259,10 +263,11 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
         roomBottom,
         groundY,
         doorX: door?.x ?? null,
-        rows: p.equipment ? panels.rows : [],
+        rows: p.equipment ? room.rows : [],
+        unitD: room.unitD,
         store,
       }),
-    [l, w, h, wt, p.occupied, roomBottom, groundY, door, p.equipment, panels, store],
+    [l, w, h, wt, p.occupied, roomBottom, groundY, door, p.equipment, room, store],
   );
   const inside = p.people && people.some((x) => x.path.length > 1);
   const { onInside } = p;
@@ -314,7 +319,7 @@ function SceneContent(p: Scene3DProps & { gasOn: boolean; onInside: (inside: boo
         ventAreaM2={p.ventAreaM2}
         kit={kit}
       />
-      {p.equipment && <PanelRoomEquipment plan={panels} y={roomBottom} kit={kit} />}
+      {p.equipment && <RoomEquipment plan={room} y={roomBottom} kit={kit} />}
       <Bank plan={bank} shape={shape} category={p.category} groundY={y0} kit={kit} />
       {store && <StoreRoomShell room={store} wallT={wt} slabT={slabT} closed={p.closed} kit={kit} />}
       <Pipes segs={pipes} kit={kit} />

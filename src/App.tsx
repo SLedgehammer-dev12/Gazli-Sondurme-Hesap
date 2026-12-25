@@ -25,6 +25,7 @@ import { checkForUpdate, type UpdateInfo } from './lib/update';
 import { APP_VERSION } from './lib/version';
 import NumberField, { FormValidityContext } from './components/NumberField';
 import ReportView from './components/ReportView';
+import { ROOM_LABEL, roomKindForHazard, type RoomKind } from './lib/scene/layout';
 import { co2MaterialList } from './data/validate';
 import { gasList, useStore } from './store/useStore';
 import './index.css';
@@ -218,6 +219,8 @@ function AppInner() {
   // 3D görünüm durumu (hesaba girmez)
   const [closed, setClosed] = useState(false);
   const [equipment, setEquipment] = useState(true);
+  const [roomChoice, setRoomChoice] = useState<RoomKind | 'auto'>('auto');
+  const autoRoom = roomKindForHazard(input.hazard) ?? 'pano';
   const [roof, setRoof] = useState(true);
   const [people, setPeople] = useState(true);
   const [view, setView] = useState<{ id: SceneView; nonce: number }>({ id: 'genel', nonce: 0 });
@@ -711,9 +714,20 @@ function AppInner() {
                   </button>
                 ))}
               </div>
+              <label className="field inline">
+                <span>Mahal tipi</span>
+                <select value={roomChoice} onChange={(e) => setRoomChoice(e.target.value as RoomKind | 'auto')}>
+                  <option value="auto">Otomatik: {ROOM_LABEL[autoRoom]}</option>
+                  {(Object.keys(ROOM_LABEL) as RoomKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {ROOM_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label className="check">
                 <input type="checkbox" checked={equipment} onChange={(e) => setEquipment(e.target.checked)} />
-                Elektrik panoları
+                Mahal içi donanım
               </label>
               <label className="check">
                 <input type="checkbox" checked={people} onChange={(e) => setPeople(e.target.checked)} />
@@ -769,6 +783,7 @@ function AppInner() {
                   wallT={input.wallT ?? 0.2}
                   closed={closed}
                   equipment={equipment}
+                  roomKind={roomChoice === 'auto' ? autoRoom : roomChoice}
                   roof={roof}
                   people={people}
                   occupied={input.occupied}
@@ -796,8 +811,8 @@ function AppInner() {
               </span>
             </p>
             <p className="muted">
-              Panolar, kablo tavaları, tüp odası, çatı, kapılar, aydınlatma ve personel temsilidir; yerleşimleri ve
-              hacimleri hesaba girmez. Katı ekipman hacmini “Geçirimsiz hacim” alanına yazın.
+              Mahal tipi ve içindeki donanım, tüp odası, çatı, kapılar, aydınlatma ve personel temsilidir; yerleşimleri
+              ve hacimleri hesaba girmez. Katı ekipman hacmini “Geçirimsiz hacim” alanına yazın.
             </p>
           </section>
 

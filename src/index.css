@@ -554,3 +554,8 @@ details.steps code {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.secrow .field.inline,
+.secrow .field.inline select {
+  min-width: 0;
+  max-width: 100%;
+}

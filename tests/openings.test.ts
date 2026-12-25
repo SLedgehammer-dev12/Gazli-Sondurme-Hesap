@@ -1,3 +1,4 @@
+import { hazardList } from '../src/data/validate';
 import { describe, expect, it } from 'vitest';
 import {
   buildPipePlan,
@@ -11,17 +12,18 @@ import {
   type V3,
 } from '../src/lib/scene/geometry';
 import {
-  AISLE,
   alongPath,
   bankLayout,
-  CABINET_D,
-  CABINET_W,
   cameraPose,
   cylinderShape,
   MAX_DRAWN_CYLINDERS,
-  panelRoomLayout,
   personnelLayout,
+  ROOM_LABEL,
   roofLayout,
+  roomKindForHazard,
+  roomLayout,
+  type RoomKind,
+  UNIT,
   STORE_AISLE,
   storeRoomLayout,
 } from '../src/lib/scene/layout';
@@ -61,12 +63,12 @@ describe('doorLayout', () => {
   });
 });
 
-describe('panelRoomLayout', () => {
+describe('roomLayout', () => {
   it('10×6×3 m odada iki sıra pano ve kablo tavası', () => {
-    const r = panelRoomLayout(10, 6, 3);
+    const r = roomLayout('pano', 10, 6, 3);
     expect(r.rows).toHaveLength(2);
-    expect(r.cabinets).toHaveLength(20);
-    expect(r.cabinetH).toBeCloseTo(2.1, 5);
+    expect(r.units).toHaveLength(20);
+    expect(r.unitH).toBeCloseTo(2.1, 5);
     expect(r.trayY!).toBeLessThan(3);
   });
 
@@ -77,31 +79,31 @@ describe('panelRoomLayout', () => {
     [40, 25, 6],
     [200, 200, 10],
   ])('%s×%s×%s: panolar odada kalır, üst üste binmez, önünde koridor var', (l, w, h) => {
-    const r = panelRoomLayout(l, w, h);
-    expect(r.cabinets.length).toBeGreaterThan(0);
-    for (const c of r.cabinets) {
-      expect(Math.abs(c.x) + CABINET_W / 2).toBeLessThanOrEqual(l / 2);
-      expect(Math.abs(c.z) + CABINET_D / 2).toBeLessThanOrEqual(w / 2);
+    const r = roomLayout('pano', l, w, h);
+    expect(r.units.length).toBeGreaterThan(0);
+    for (const c of r.units) {
+      expect(Math.abs(c.x) + UNIT.pano.w / 2).toBeLessThanOrEqual(l / 2);
+      expect(Math.abs(c.z) + UNIT.pano.d / 2).toBeLessThanOrEqual(w / 2);
     }
-    const zs = [...new Set(r.cabinets.map((c) => c.z))].sort((a, b) => a - b);
-    zs.slice(1).forEach((z, i) => expect(z - zs[i] - CABINET_D).toBeCloseTo(AISLE, 9));
+    const zs = [...new Set(r.units.map((c) => c.z))].sort((a, b) => a - b);
+    zs.slice(1).forEach((z, i) => expect(z - zs[i] - UNIT.pano.d).toBeCloseTo(UNIT.pano.aisle, 9));
     for (const z of zs) {
-      const xs = r.cabinets
+      const xs = r.units
         .filter((c) => c.z === z)
         .map((c) => c.x)
         .sort((a, b) => a - b);
-      xs.slice(1).forEach((x, i) => expect(x - xs[i]).toBeGreaterThanOrEqual(CABINET_W - 1e-9));
+      xs.slice(1).forEach((x, i) => expect(x - xs[i]).toBeGreaterThanOrEqual(UNIT.pano.w - 1e-9));
     }
-    expect(r.cabinetH).toBeLessThan(h);
+    expect(r.unitH).toBeLessThan(h);
   });
 
   it('alçak veya dar hacme pano konmaz', () => {
-    expect(panelRoomLayout(10, 6, 1.2).cabinets).toEqual([]);
-    expect(panelRoomLayout(10, 1, 3).cabinets).toEqual([]);
+    expect(roomLayout('pano', 10, 6, 1.2).units).toEqual([]);
+    expect(roomLayout('pano', 10, 1, 3).units).toEqual([]);
   });
 
   it('tavana yakın panoda kablo tavası çizilmez', () => {
-    expect(panelRoomLayout(10, 6, 2.5).trayY).toBeNull();
+    expect(roomLayout('pano', 10, 6, 2.5).trayY).toBeNull();
   });
 });
 
@@ -176,6 +178,55 @@ describe('storeRoomLayout', () => {
   });
 });
 
+const base = (l: number, w: number, h: number, kind: RoomKind = 'pano') => ({
+  l,
+  w,
+  h,
+  wallT: 0.2,
+  occupied: true,
+  roomBottom: 0,
+  groundY: -0.2,
+  doorX: doorLayout(l, h)?.x ?? null,
+  rows: roomLayout(kind, l, w, h).rows,
+  unitD: UNIT[kind].d,
+  store: null,
+});
+
+describe('mahal tipleri', () => {
+  const kinds = Object.keys(ROOM_LABEL) as RoomKind[];
+
+  it('veri dosyasındaki her tehlike sınıfının bir mahal tipi vardır', () => {
+    for (const h of hazardList) expect(roomKindForHazard(h.id), h.id).not.toBeNull();
+    expect(roomKindForHazard('C-elektrik')).toBe('pano');
+    expect(roomKindForHazard('B')).toBe('sivi');
+    expect(roomKindForHazard('yok')).toBeNull();
+  });
+
+  it.each(kinds)('%s: donanım odaya sığar, koridor kalır ve personel donanıma çarpmaz', (kind) => {
+    const u = UNIT[kind];
+    for (const [l, w, h] of [
+      [4, 3, 3],
+      [10, 6, 3],
+      [25, 15, 5],
+      [40, 25, 6],
+    ]) {
+      const r = roomLayout(kind, l, w, h);
+      expect(r.units.length).toBeGreaterThan(0);
+      expect(r.unitH).toBeLessThanOrEqual(h - u.headroom);
+      for (const c of r.units) {
+        expect(Math.abs(c.x) + r.unitW / 2).toBeLessThanOrEqual(l / 2);
+        expect(Math.abs(c.z) + r.unitD / 2).toBeLessThanOrEqual(w / 2);
+      }
+      const zs = [...new Set(r.units.map((c) => c.z))];
+      zs.slice(1).forEach((z, i) => expect(z - zs[i] - r.unitD).toBeCloseTo(u.aisle, 9));
+      const front = Math.max(...zs) + r.unitD / 2;
+      for (const p of personnelLayout(base(l, w, h, kind))) {
+        for (let t = 0; t <= 1; t += 0.05) expect(alongPath(p.path, t).position[2]).toBeGreaterThan(front + 0.3);
+      }
+    }
+  });
+});
+
 describe('roofLayout', () => {
   it('mahya 8° eğimle yükselir; maket görünümünde yalnız sağ uç örtülür', () => {
     const full = roofLayout(10, 6, 0.2, true);
@@ -188,19 +239,6 @@ describe('roofLayout', () => {
 });
 
 describe('personnelLayout', () => {
-  const base = (l: number, w: number, h: number) => ({
-    l,
-    w,
-    h,
-    wallT: 0.2,
-    occupied: true,
-    roomBottom: 0,
-    groundY: -0.2,
-    doorX: doorLayout(l, h)?.x ?? null,
-    rows: panelRoomLayout(l, w, h).rows,
-    store: null,
-  });
-
   it.each([
     [10, 6, 3],
     [20, 10, 4],
@@ -210,7 +248,7 @@ describe('personnelLayout', () => {
     const s = base(l, w, h);
     const people = personnelLayout(s);
     expect(people.length).toBeGreaterThan(0);
-    const front = Math.max(...s.rows.map((r) => r.z)) + CABINET_D / 2;
+    const front = Math.max(...s.rows.map((r) => r.z)) + UNIT.pano.d / 2;
     for (const p of people) {
       for (let t = 0; t <= 1; t += 0.02) {
         const [x, , z] = alongPath(p.path, t).position;
