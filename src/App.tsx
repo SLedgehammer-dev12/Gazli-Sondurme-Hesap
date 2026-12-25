@@ -1,6 +1,11 @@
-import { Component, Suspense, lazy, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import {
   buildCalcSteps,
+  MAX_ALTITUDE_M,
+  MAX_TEMP_C,
+  MIN_TEMP_C,
+  volumeBreakdown,
   calculate,
   cylinderCount,
   cylinderOptions,
@@ -19,15 +24,17 @@ import {
   type VoidSpace,
 } from './lib/calc';
 import { formatDecimal } from './lib/parse';
+import { trText } from './lib/format';
 import type { SectionAxis } from './lib/scene/geometry';
 import { MAX_DRAWN_CYLINDERS, type SceneView } from './lib/scene/layout';
 import { checkForUpdate, type UpdateInfo } from './lib/update';
 import { APP_VERSION } from './lib/version';
 import NumberField, { FormValidityContext } from './components/NumberField';
 import ReportView from './components/ReportView';
+import Toast from './components/Toast';
 import { ROOM_LABEL, roomKindForHazard, type RoomKind } from './lib/scene/layout';
 import { co2MaterialList } from './data/validate';
-import { gasList, useStore } from './store/useStore';
+import { gasList, MAX_SCENARIOS, useStore } from './store/useStore';
 import './index.css';
 
 const Scene3D = lazy(() => import('./components/Scene3D'));
@@ -96,6 +103,13 @@ const STANDARDS = [
   { id: 'NFPA12', title: 'NFPA 12', desc: 'Carbon Dioxide Extinguishing Systems' },
 ] as const;
 
+/** Yalnız insan güvenliği sonucudur; sistemin uygun olduğu anlamına gelmez. */
+const VERDICT = {
+  ok: { icon: '✓', text: 'İnsan güvenliği: gaz sınırların içinde' },
+  uyari: { icon: '!', text: 'İnsan güvenliği: önlem gerekli' },
+  risk: { icon: '✕', text: 'İnsan güvenliği: mahalde insan varken kullanılamaz' },
+} as const;
+
 const STD_GUIDE: Partial<Record<StandardId, string>> = {
   NFPA2001: "NFPA 2001'e göre tasarım konsantrasyonları",
   EN15004: "EN 15004-1'e göre tasarım konsantrasyonları",
@@ -132,7 +146,13 @@ function VoidEditor({
       </label>
       {v && (
         <div className="voidrow">
-          <NumberField label="Yükseklik (m)" value={v.heightM} onChange={(h) => onChange({ ...v, heightM: h })} />
+          <NumberField
+            label="Yükseklik (m)"
+            value={v.heightM}
+            min={0}
+            usualMax={3}
+            onChange={(h) => onChange({ ...v, heightM: h })}
+          />
           <label className="check">
             <input
               type="checkbox"
@@ -163,6 +183,9 @@ function AppInner() {
     discharged,
     toggleDischarge,
     gasDef,
+    undo,
+    undoLast,
+    dismissUndo,
   } = useStore();
   const gas = gasDef();
   const coveredGases = gasesForStandard(gasList, input.standard);
@@ -191,28 +214,37 @@ function AppInner() {
       if (fill > cylSelected.capacity) {
         throw new Error(`Tüp başına dolum, ${cylSelected.label} kapasitesini (${cylSelected.capacity} kg) aşamaz`);
       }
-      return { ok: true as const, value: calculate(input, gas, fill) };
+      const value = calculate(input, gas, fill);
+      const safety = { ...value.safety, messages: value.safety.messages.map(trText) };
+      return { ok: true as const, value: { ...value, safety, formula: trText(value.formula) } };
     } catch (e) {
-      return { ok: false as const, error: (e as Error).message };
+      return { ok: false as const, error: trText((e as Error).message) };
     }
   }, [input, gas, fill, cylSelected, fieldErrors]);
+  const gross = volumeBreakdown(input);
+  const grossM3 = gross.room + gross.floor + gross.ceil;
   const needed = result.ok ? (gas.category === 'inert' ? result.value.agentM3! : result.value.agentKg!) : 0;
   const cylCount = result.ok ? cylinderCount(needed, fill) : 0;
   /** Aynı tüp sayısıyla tasarım miktarını karşılayan en az dolum (kg, yukarı yuvarlı). */
   const minFill = cylCount > 0 ? Math.ceil((needed / cylCount) * 100 - 1e-6) / 100 : 0;
 
+  const scenariosFull = scenarios.length >= MAX_SCENARIOS;
+
   const design = designValue(input, gas);
   const tableC = design?.c ?? null;
-  const trace = designTrace(input, gas);
+  const traceRaw = designTrace(input, gas);
+  const trace = traceRaw === null ? null : trText(traceRaw);
   const minHold = minHoldTimeMin(input.hazard);
   /** Seçeneklerde gösterilen otomatik C; derin A sınıfında standart değer yoktur. */
   const hazardC = (hazard: string) => {
     const c = designValue({ ...input, hazard }, gas)?.c;
-    return c == null ? 'C test/üretici verisiyle' : `C %${c}`;
+    return c == null ? 'C test/üretici verisiyle' : `C %${formatDecimal(c)}`;
   };
 
   // Hesap adımları + sızdırmazlık değerlendirmesi (aynı veri raporda da kullanılır)
-  const steps = result.ok ? buildCalcSteps(input, gas, result.value) : [];
+  const steps = result.ok
+    ? buildCalcSteps(input, gas, result.value).map((s) => ({ ...s, title: trText(s.title), detail: trText(s.detail) }))
+    : [];
   const holdAdvisory = holdTimeAdvisory(input.sealing ?? 'orta', input.holdTimeMin ?? 10, minHold);
   const standardTitle = STANDARDS.find((s) => s.id === input.standard)?.title ?? input.standard;
 
@@ -226,14 +258,24 @@ function AppInner() {
   const [view, setView] = useState<{ id: SceneView; nonce: number }>({ id: 'genel', nonce: 0 });
   const [sectionAxis, setSectionAxis] = useState<SectionAxis>('off');
   const [sectionT, setSectionT] = useState(0);
-  // Rapor yalnızca yazdırma anında DOM'a girer (ekranda çift metin olmaz)
+  // Rapor yalnızca yazdırma anında DOM'a girer (ekranda çift metin olmaz). Tarayıcının kendi
+  // yazdırma komutu (Ctrl+P) da aynı olaydan geçer.
   const [printing, setPrinting] = useState(false);
-  const handlePrint = () => {
-    setPrinting(true);
-    window.setTimeout(() => {
-      window.print();
-      setPrinting(false);
-    }, 150);
+  useEffect(() => {
+    const before = () => flushSync(() => setPrinting(true));
+    const after = () => setPrinting(false);
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+    };
+  }, []);
+
+  const sceneRef = useRef<HTMLElement>(null);
+  const handleDischarge = () => {
+    if (!discharged) sceneRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    toggleDischarge();
   };
 
   // Güncelleme kontrolü (GitHub Releases API; çevrimdışı/hata → sessiz)
@@ -334,28 +376,76 @@ function AppInner() {
           {/* 2 – Mahal */}
           <section id="sec2" className="card">
             <h2>2 · Mahal</h2>
+            <fieldset className="choice">
+              <legend>Mahalde insan bulunur mu?</legend>
+              {([true, false] as const).map((yes) => (
+                <label key={String(yes)} className="check">
+                  <input
+                    type="radio"
+                    name="occupied"
+                    checked={input.occupied === yes}
+                    onChange={() => set({ occupied: yes })}
+                  />
+                  {yes ? 'Evet' : 'Hayır'}
+                </label>
+              ))}
+              <small className="muted">Güvenlik kontrolünün kurallarını belirler.</small>
+            </fieldset>
             <div className="row3">
-              <NumberField label="Uzunluk L (m)" value={input.L} onChange={(v) => set({ L: v })} />
-              <NumberField label="Genişlik W (m)" value={input.W} onChange={(v) => set({ W: v })} />
-              <NumberField label="Yükseklik H (m)" value={input.H} onChange={(v) => set({ H: v })} />
+              <NumberField
+                label="Uzunluk L (m)"
+                value={input.L}
+                above={0}
+                usualMax={200}
+                onChange={(v) => set({ L: v })}
+              />
+              <NumberField
+                label="Genişlik W (m)"
+                value={input.W}
+                above={0}
+                usualMax={200}
+                onChange={(v) => set({ W: v })}
+              />
+              <NumberField
+                label="Yükseklik H (m)"
+                value={input.H}
+                above={0}
+                usualMax={30}
+                onChange={(v) => set({ H: v })}
+              />
             </div>
             <div className="row3">
               <NumberField
                 label="Geçirimsiz hacim (m³)"
                 value={input.deductM3}
+                min={0}
+                problem={
+                  input.deductM3 >= grossM3 ? `mahal hacminden (${formatDecimal(grossM3)} m³) küçük olmalı` : null
+                }
                 hint="Kolon, tank, sabit ekipman"
                 onChange={(v) => set({ deductM3: v })}
               />
-              <NumberField label="Rakım (m)" value={input.altitudeM} onChange={(v) => set({ altitudeM: v })} />
+              <NumberField
+                label="Rakım (m)"
+                value={input.altitudeM}
+                min={0}
+                max={MAX_ALTITUDE_M}
+                onChange={(v) => set({ altitudeM: v })}
+              />
               <NumberField
                 label="En düşük sıcaklık (°C)"
                 value={input.tempC}
+                min={MIN_TEMP_C}
+                max={MAX_TEMP_C}
                 hint="gaz miktarını belirler"
                 onChange={(v) => set({ tempC: v })}
               />
               <NumberField
                 label="En yüksek sıcaklık (°C)"
                 value={input.maxTempC ?? input.tempC}
+                min={MIN_TEMP_C}
+                max={MAX_TEMP_C}
+                problem={(input.maxTempC ?? input.tempC) < input.tempC ? 'en düşük sıcaklıktan küçük olamaz' : null}
                 hint="insan güvenliği kontrolünü belirler"
                 onChange={(v) => set({ maxTempC: v })}
               />
@@ -372,9 +462,9 @@ function AppInner() {
                   value={input.sealing ?? 'orta'}
                   onChange={(e) => set({ sealing: e.target.value as SealingLevel })}
                 >
-                  <option value="iyi">İyi</option>
-                  <option value="orta">Orta</option>
-                  <option value="zayif">Zayıf</option>
+                  <option value="iyi">İyi: ölçülmüş, tüm geçişler kapalı</option>
+                  <option value="orta">Orta: ölçülmemiş, belirgin açıklık yok</option>
+                  <option value="zayif">Zayıf: görünür boşluk veya geçiş var</option>
                 </select>
               </label>
               <NumberField
@@ -429,10 +519,6 @@ function AppInner() {
                 </div>
               </details>
             )}
-            <label className="check">
-              <input type="checkbox" checked={input.occupied} onChange={(e) => set({ occupied: e.target.checked })} />
-              İnsanlı mahal (NOAEL/O₂ kontrolü uygulanır)
-            </label>
           </section>
 
           {/* 3 – Tehlike sınıfı ve gaz */}
@@ -497,7 +583,7 @@ function AppInner() {
                   <option value="">Belirtilmedi – asgari %34</option>
                   {co2MaterialList.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.label} — %{m.designC}
+                      {m.label} — %{formatDecimal(m.designC)}
                     </option>
                   ))}
                 </select>
@@ -510,7 +596,7 @@ function AppInner() {
               </p>
             )}
             <NumberField
-              label={`Tasarım konsantrasyonu C (%) — tablo önerisi %${tableC ?? '—'}`}
+              label={`Tasarım konsantrasyonu C (%) — tablo önerisi %${tableC === null ? '—' : formatDecimal(tableC)}`}
               value={input.customC ?? tableC ?? NaN}
               hint={
                 tableC === null
@@ -532,7 +618,7 @@ function AppInner() {
               <select value={cylSelected.id} onChange={(e) => set({ cylinderId: e.target.value })}>
                 {cylOptions.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.label} — {c.capacity} {c.unit}
+                    {c.label} — {formatDecimal(c.capacity)} {c.unit}
                   </option>
                 ))}
               </select>
@@ -542,7 +628,7 @@ function AppInner() {
                 label="Tüp başına dolum (kg)"
                 value={fill}
                 min={0.01}
-                hint={`Boşsa tam kapasite (${cylSelected.capacity} kg).${cylCount > 0 ? ` ${cylCount} tüpte en az ${formatDecimal(minFill)} kg yeterlidir; üreticinin izin verdiği dolum aralığını kontrol edin.` : ''}`}
+                hint={`Boşsa tam kapasite (${formatDecimal(cylSelected.capacity)} kg).${cylCount > 0 ? ` ${cylCount} tüpte en az ${formatDecimal(minFill)} kg yeterlidir; üreticinin izin verdiği dolum aralığını kontrol edin.` : ''}`}
                 onChange={(v) => set({ fillKg: v })}
                 onClear={() => set({ fillKg: undefined })}
               />
@@ -554,73 +640,94 @@ function AppInner() {
             <h2>4 · Sonuç</h2>
             {result.ok ? (
               <>
+                <p className={`verdict ${result.value.safety.level}`}>
+                  <span aria-hidden="true">{VERDICT[result.value.safety.level].icon}</span>
+                  {VERDICT[result.value.safety.level].text}
+                </p>
                 <div className="kpi" aria-live="polite">
                   <div>
                     <small>Net hacim</small>
-                    <b>{result.value.vNet} m³</b>
+                    <b>{formatDecimal(result.value.vNet)} m³</b>
                   </div>
                   <div>
                     <small>Tasarım C</small>
-                    <b>%{result.value.designC}</b>
+                    <b>%{formatDecimal(result.value.designC)}</b>
                   </div>
                   <div>
                     <small>Gerekli gaz</small>
-                    <b>{gas.category === 'inert' ? `${result.value.agentM3} m³` : `${result.value.agentKg} kg`}</b>
+                    <b>
+                      {gas.category === 'inert'
+                        ? `${formatDecimal(result.value.agentM3!)} m³`
+                        : `${formatDecimal(result.value.agentKg!)} kg`}
+                    </b>
                     {gas.category === 'inert' && result.value.agentKg !== null && (
-                      <small>≈ {result.value.agentKg} kg</small>
+                      <small>≈ {formatDecimal(result.value.agentKg)} kg</small>
                     )}
                   </div>
                   {result.value.achieved && (
                     <div>
-                      <small>Ulaşılan C ({result.value.achieved.maxTempC} °C)</small>
-                      <b>%{result.value.achieved.atMaxTemp}</b>
+                      <small>Ulaşılan C ({formatDecimal(result.value.achieved.maxTempC)} °C)</small>
+                      <b>%{formatDecimal(result.value.achieved.atMaxTemp)}</b>
                       <small>
-                        {input.tempC} °C'de %{result.value.achieved.atMinTemp}
+                        {formatDecimal(input.tempC)} °C'de %{formatDecimal(result.value.achieved.atMinTemp)}
                       </small>
                     </div>
                   )}
                   {result.value.o2After !== null && (
                     <div>
                       <small>Deşarj sonrası O₂</small>
-                      <b>%{result.value.o2After}</b>
+                      <b>%{formatDecimal(result.value.o2After)}</b>
                     </div>
                   )}
                 </div>
+                <ul className={`safety ${result.value.safety.level}`}>
+                  {result.value.safety.messages.map((m, i) => (
+                    <li key={i}>{m}</li>
+                  ))}
+                </ul>
                 <code className="formula">{result.value.formula}</code>
                 {result.value.S !== null && (
                   <p className="muted">
-                    Özgül hacim S = {result.value.S} m³/kg · İrtifa katsayısı F = {result.value.altitudeFactor}
+                    Özgül hacim S = {formatDecimal(result.value.S)} m³/kg · İrtifa katsayısı F ={' '}
+                    {formatDecimal(result.value.altitudeFactor)}
                   </p>
                 )}
                 {result.value.co2Volumes !== undefined && (
                   <p className="muted">
                     CO₂ flooding factor q ={' '}
                     {result.value.co2Volumes
-                      .map((v) => `${v.q} kg/m³${result.value.co2Volumes!.length > 1 ? ` (${v.label})` : ''}`)
+                      .map(
+                        (v) =>
+                          `${formatDecimal(v.q)} kg/m³${result.value.co2Volumes!.length > 1 ? ` (${v.label})` : ''}`,
+                      )
                       .join(', ')}{' '}
                     (NFPA 12 {isCo2Deep(input.hazard) ? 'Tablo 5.4.2.1' : 'Tablo 5.3.3(b)'})
                     {result.value.materialConversionFactor !== undefined &&
                       result.value.materialConversionFactor !== 1 &&
-                      ` · malzeme dönüşüm faktörü = ${result.value.materialConversionFactor}`}
+                      ` · malzeme dönüşüm faktörü = ${formatDecimal(result.value.materialConversionFactor)}`}
                     {(result.value.temperatureFactor ?? 1) !== 1 &&
-                      ` · sıcaklık faktörü = ${result.value.temperatureFactor}`}
+                      ` · sıcaklık faktörü = ${formatDecimal(result.value.temperatureFactor!)}`}
                   </p>
                 )}
                 {(result.value.compensationKg ?? 0) > 0 && (
                   <p className="muted">
-                    CO₂ telafi: temel {result.value.baseAgentKg} kg
-                    {(result.value.openingCompKg ?? 0) > 0 && ` + açıklık ${result.value.openingCompKg} kg`}
-                    {(result.value.ventCompKg ?? 0) > 0 && ` + havalandırma ${result.value.ventCompKg} kg`}
-                    {(result.value.temperatureFactor ?? 1) !== 1 && ` × ${result.value.temperatureFactor} (sıcaklık)`}
-                    {` = ${result.value.agentKg} kg`}
+                    CO₂ telafi: temel {formatDecimal(result.value.baseAgentKg!)} kg
+                    {(result.value.openingCompKg ?? 0) > 0 &&
+                      ` + açıklık ${formatDecimal(result.value.openingCompKg!)} kg`}
+                    {(result.value.ventCompKg ?? 0) > 0 &&
+                      ` + havalandırma ${formatDecimal(result.value.ventCompKg!)} kg`}
+                    {(result.value.temperatureFactor ?? 1) !== 1 &&
+                      ` × ${formatDecimal(result.value.temperatureFactor!)} (sıcaklık)`}
+                    {` = ${formatDecimal(result.value.agentKg!)} kg`}
                   </p>
                 )}
                 {(result.value.vBreakdown.floor > 0 || result.value.vBreakdown.ceil > 0) && (
                   <>
                     <p className="muted">
-                      Hacim dökümü: mahal {result.value.vBreakdown.room} m³
-                      {result.value.vBreakdown.floor > 0 && ` + döşeme ${result.value.vBreakdown.floor} m³`}
-                      {result.value.vBreakdown.ceil > 0 && ` + tavan ${result.value.vBreakdown.ceil} m³`}
+                      Hacim dökümü: mahal {formatDecimal(result.value.vBreakdown.room)} m³
+                      {result.value.vBreakdown.floor > 0 &&
+                        ` + döşeme ${formatDecimal(result.value.vBreakdown.floor)} m³`}
+                      {result.value.vBreakdown.ceil > 0 && ` + tavan ${formatDecimal(result.value.vBreakdown.ceil)} m³`}
                     </p>
                     <p className="muted">
                       Not: korumalı her boşluk için ayrı nozul zonu gerekir; deşarj süresi ve dağılım üretici onayına
@@ -633,11 +740,6 @@ function AppInner() {
                   result.ok && (
                     <p className="muted">Not: korunmayan boşluk gaz almaz; 3D'de bu boşluğa boru ve nozul çizilmez.</p>
                   )}
-                <ul className={`safety ${result.value.safety.level}`}>
-                  {result.value.safety.messages.map((m, i) => (
-                    <li key={i}>{m}</li>
-                  ))}
-                </ul>
                 {gas.category === 'co2' && (
                   <p className="warnbox">
                     <b>CO₂ güvenlik:</b> Toplam taşkın CO₂ insan için ölümcüldür; insanlı mahalde yeni sistem kurulamaz
@@ -653,7 +755,7 @@ function AppInner() {
                 )}
                 <p className="muted">
                   Deşarj süresi (şematik): {result.value.dischargeTimeS} s · Tahliye kapağı (şematik): ≈{' '}
-                  {result.value.ventAreaM2} m² — EN ISO 21805 / NFPA 2001 §7.4'e göre doğrulayın.
+                  {formatDecimal(result.value.ventAreaM2!)} m² — EN ISO 21805 / NFPA 2001 §7.4'e göre doğrulayın.
                 </p>
                 <p className={`safety ${holdAdvisory.level}`}>{holdAdvisory.message}</p>
                 <details className="steps">
@@ -669,14 +771,22 @@ function AppInner() {
                 </details>
                 <CylInfo needed={needed} options={cylOptions} />
                 <div className="btnrow">
-                  <button onClick={addScenario}>Senaryoyu kaydet / karşılaştır</button>
-                  <button onClick={toggleDischarge} className="ghost">
+                  <button type="button" onClick={addScenario} disabled={scenariosFull}>
+                    Senaryoyu kaydet / karşılaştır
+                  </button>
+                  <button onClick={handleDischarge} className="ghost">
                     {discharged ? 'Deşarjı sıfırla' : '3D deşarjı çalıştır'}
                   </button>
-                  <button onClick={handlePrint} className="ghost">
+                  <button onClick={() => window.print()} className="ghost">
                     PDF / yazdır
                   </button>
                 </div>
+                {scenariosFull && (
+                  <p className="fieldwarn">
+                    {MAX_SCENARIOS} senaryo sınırına ulaşıldı. Yenisini kaydetmek için <a href="#sec6">listeden</a>{' '}
+                    birini silin.
+                  </p>
+                )}
               </>
             ) : (
               <p className="error" role="alert">
@@ -686,7 +796,7 @@ function AppInner() {
           </section>
 
           {/* 5 – 3D */}
-          <section id="sec5" className="card scene">
+          <section id="sec5" className="card scene" ref={sceneRef}>
             <h2>
               5 · 3D Mahal Önizleme <small>(şematik – CFD/hidrolik yerine geçmez)</small>
             </h2>
@@ -870,6 +980,13 @@ function AppInner() {
           </p>
         </footer>
       </div>
+      {undo && <Toast message={undo.message} onUndo={undoLast} onClose={dismissUndo} />}
+      {printing && !result.ok && (
+        <div className="report">
+          <h1>Gazlı Söndürme Hesap Raporu</h1>
+          <p>Rapor oluşturulamadı: {result.error}</p>
+        </div>
+      )}
       {printing && result.ok && (
         <ReportView
           input={input}
@@ -911,7 +1028,7 @@ function CylInfo({ needed, options }: { needed: number; options: CylinderOption[
           <tr key={c.id}>
             <td>{c.label}</td>
             <td>
-              {c.capacity} {c.unit}
+              {formatDecimal(c.capacity)} {c.unit}
             </td>
             <td>
               <b>{cylinderCount(needed, c.capacity)}</b>
@@ -948,7 +1065,7 @@ function ScenarioCard({
   return (
     <div className="scenario">
       <b>{s.label}</b>
-      <span>{text}</span>
+      <span>{trText(text)}</span>
       <div className="btnrow">
         <button className="ghost small" type="button" onClick={onLoad}>
           Yükle

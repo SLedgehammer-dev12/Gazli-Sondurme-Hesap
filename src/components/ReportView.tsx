@@ -8,6 +8,7 @@ import {
   type GasDef,
 } from '../lib/calc';
 import { co2MaterialList } from '../data/validate';
+import { formatDecimal as nf } from '../lib/parse';
 import { APP_VERSION } from '../lib/version';
 
 export interface ReportViewProps {
@@ -34,10 +35,10 @@ export default function ReportView(props: ReportViewProps) {
   const voidText =
     [
       input.floorVoid
-        ? `döşeme ${input.floorVoid.heightM} m (${input.floorVoid.protected ? 'korumalı' : 'korumasız'})`
+        ? `döşeme ${nf(input.floorVoid.heightM)} m (${input.floorVoid.protected ? 'korumalı' : 'korumasız'})`
         : null,
       input.ceilingVoid
-        ? `tavan ${input.ceilingVoid.heightM} m (${input.ceilingVoid.protected ? 'korumalı' : 'korumasız'})`
+        ? `tavan ${nf(input.ceilingVoid.heightM)} m (${input.ceilingVoid.protected ? 'korumalı' : 'korumasız'})`
         : null,
     ]
       .filter(Boolean)
@@ -56,13 +57,13 @@ export default function ReportView(props: ReportViewProps) {
     ['Söndürme gazı', gas.name],
     ['Konsantrasyon kaynağı', concentrationSource],
     ['Tehlike sınıfı', hazardLabel(input.standard, input.hazard)],
-    ['Mahal (L×W×H)', `${input.L} × ${input.W} × ${input.H} m`],
+    ['Mahal (L×W×H)', `${nf(input.L)} × ${nf(input.W)} × ${nf(input.H)} m`],
     ['Boşluklar', voidText],
-    ['Geçirimsiz hacim', `${input.deductM3} m³`],
-    ['Rakım', `${input.altitudeM} m`],
-    ['En düşük / en yüksek sıcaklık', `${input.tempC} / ${input.maxTempC ?? input.tempC} °C`],
+    ['Geçirimsiz hacim', `${nf(input.deductM3)} m³`],
+    ['Rakım', `${nf(input.altitudeM)} m`],
+    ['En düşük / en yüksek sıcaklık', `${nf(input.tempC)} / ${nf(input.maxTempC ?? input.tempC)} °C`],
     ['İnsanlı mahal', input.occupied ? 'Evet' : 'Hayır'],
-    ['Sızdırmazlık / Hold-time', `${input.sealing ?? 'orta'} / ${input.holdTimeMin ?? 10} dk`],
+    ['Sızdırmazlık / Hold-time', `${input.sealing ?? 'orta'} / ${nf(input.holdTimeMin ?? 10)} dk`],
   ];
   if (input.standard === 'NFPA2001' && input.hazard === 'A-yuzey') {
     rows.push(['Çalıştırma', input.actuation === 'manual' ? 'Yalnız elle' : 'Otomatik algılama']);
@@ -71,10 +72,13 @@ export default function ReportView(props: ReportViewProps) {
     rows.push(['Yanıcı malzeme', material?.label ?? 'Belirtilmedi (asgari %34)']);
   }
   if ((input.openingAreaM2 ?? 0) > 0) {
-    rows.push(['Kapatılamayan açıklık', `${input.openingAreaM2} m² (taban kotu ${input.openingHeightM ?? 0} m)`]);
+    rows.push([
+      'Kapatılamayan açıklık',
+      `${nf(input.openingAreaM2!)} m² (taban kotu ${nf(input.openingHeightM ?? 0)} m)`,
+    ]);
   }
   if ((input.ventAirflowM3Min ?? 0) > 0) {
-    rows.push(['Kapatılamayan havalandırma', `${input.ventAirflowM3Min} m³/dk`]);
+    rows.push(['Kapatılamayan havalandırma', `${nf(input.ventAirflowM3Min!)} m³/dk`]);
   }
 
   return (
@@ -119,22 +123,22 @@ export default function ReportView(props: ReportViewProps) {
           <tbody>
             <tr>
               <th>Net hacim</th>
-              <td>{result.vNet} m³</td>
+              <td>{nf(result.vNet)} m³</td>
             </tr>
             <tr>
               <th>Tasarım konsantrasyonu</th>
-              <td>%{result.designC}</td>
+              <td>%{nf(result.designC)}</td>
             </tr>
             {(result.compensationKg ?? 0) > 0 && (
               <>
                 <tr>
                   <th>Temel miktar (telafi hariç)</th>
-                  <td>{result.baseAgentKg} kg</td>
+                  <td>{nf(result.baseAgentKg!)} kg</td>
                 </tr>
                 <tr>
                   <th>Telafi (açıklık + havalandırma)</th>
                   <td>
-                    {result.openingCompKg} + {result.ventCompKg} = {result.compensationKg} kg
+                    {nf(result.openingCompKg!)} + {nf(result.ventCompKg!)} = {nf(result.compensationKg!)} kg
                   </td>
                 </tr>
               </>
@@ -142,7 +146,9 @@ export default function ReportView(props: ReportViewProps) {
             <tr>
               <th>Gerekli gaz</th>
               <td>
-                {gas.category === 'inert' ? `${result.agentM3} m³ (≈ ${result.agentKg} kg)` : `${result.agentKg} kg`}
+                {gas.category === 'inert'
+                  ? `${nf(result.agentM3!)} m³ (≈ ${nf(result.agentKg!)} kg)`
+                  : `${nf(result.agentKg!)} kg`}
               </td>
             </tr>
             {result.achieved && (
@@ -150,14 +156,14 @@ export default function ReportView(props: ReportViewProps) {
                 <tr>
                   <th>Kurulu gaz</th>
                   <td>
-                    {result.achieved.installed} {gas.category === 'inert' ? 'm³' : 'kg'}
+                    {nf(result.achieved.installed)} {gas.category === 'inert' ? 'm³' : 'kg'}
                   </td>
                 </tr>
                 <tr>
                   <th>Ulaşılan konsantrasyon</th>
                   <td>
-                    {input.tempC} °C: %{result.achieved.atMinTemp} · {result.achieved.maxTempC} °C: %
-                    {result.achieved.atMaxTemp}
+                    {nf(input.tempC)} °C: %{nf(result.achieved.atMinTemp)} · {nf(result.achieved.maxTempC)} °C: %
+                    {nf(result.achieved.atMaxTemp)}
                   </td>
                 </tr>
               </>
@@ -165,16 +171,16 @@ export default function ReportView(props: ReportViewProps) {
             {result.o2After !== null && (
               <tr>
                 <th>Deşarj sonrası O₂</th>
-                <td>%{result.o2After}</td>
+                <td>%{nf(result.o2After)}</td>
               </tr>
             )}
             <tr>
               <th>Deşarj süresi (şematik)</th>
-              <td>{result.dischargeTimeS} s</td>
+              <td>{nf(result.dischargeTimeS!)} s</td>
             </tr>
             <tr>
               <th>Tahliye kapağı (şematik)</th>
-              <td>≈ {result.ventAreaM2} m²</td>
+              <td>≈ {nf(result.ventAreaM2!)} m²</td>
             </tr>
             <tr>
               <th>Seçili tüp</th>
@@ -197,7 +203,7 @@ export default function ReportView(props: ReportViewProps) {
               <tr key={c.id}>
                 <td>{c.label}</td>
                 <td>
-                  {c.capacity} {c.unit}
+                  {nf(c.capacity)} {c.unit}
                 </td>
                 <td>{cylinderCount(needed, c.capacity)}</td>
               </tr>

@@ -2,6 +2,8 @@
   --bg: #0b1220;
   --panel: #111c33;
   --line: #22314f;
+  /* Alan kenarlığı: zeminlere karşı en az 3:1 */
+  --field: #6d80a6;
   --txt: #e8eefc;
   --muted: #93a4c4;
   --accent: #38bdf8;
@@ -97,13 +99,13 @@ body {
 .field small,
 .muted {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 input,
 select {
   background: #0b1428;
   color: var(--txt);
-  border: 1px solid var(--line);
+  border: 1px solid var(--field);
   border-radius: 8px;
   padding: 9px 10px;
   font-size: 14px;
@@ -119,6 +121,73 @@ summary:focus-visible {
   display: flex;
   gap: 8px;
   align-items: center;
+  min-height: 32px;
+  font-size: 14px;
+  cursor: pointer;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 18px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+.choice legend {
+  padding: 0;
+  font-size: 14px;
+}
+.verdict {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.verdict span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: #0b1220;
+  background: var(--good);
+}
+.verdict.uyari span {
+  background: var(--warn);
+}
+.verdict.risk span {
+  background: #f87171;
+}
+.fieldwarn,
+.field small.fieldwarn {
+  color: #fcd34d;
+  font-size: 13px;
+}
+.toast {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  border: 1px solid var(--field);
+  border-radius: 10px;
+  background: #1a2a4a;
   font-size: 14px;
 }
 .kpi {
@@ -207,17 +276,22 @@ button {
   font-weight: 700;
   cursor: pointer;
 }
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 button.ghost {
   background: transparent;
   color: var(--txt);
   border: 1px solid var(--line);
 }
 button.small {
-  padding: 5px 10px;
-  font-size: 12px;
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 13px;
 }
 .error {
-  color: var(--bad);
+  color: #fca5a5;
 }
 .canvaswrap {
   position: relative;
@@ -448,6 +522,7 @@ details.steps {
   background: #0b1428;
 }
 details.steps summary {
+  padding: 5px 0;
   cursor: pointer;
   font-weight: 600;
   font-size: 14px;
@@ -531,7 +606,8 @@ details.steps code {
 }
 
 @media print {
-  .page {
+  .page,
+  .toast {
     display: none !important;
   }
   .report {
@@ -543,7 +619,7 @@ details.steps code {
   }
 }
 
-.fielderror {
+.field small.fielderror {
   color: #fca5a5;
 }
 .field input[aria-invalid='true'] {

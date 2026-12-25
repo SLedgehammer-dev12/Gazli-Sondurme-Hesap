@@ -31,6 +31,15 @@ export const initialInput: CalcInput = {
   ventAirflowM3Min: 0,
 };
 
+/** Tek adımlık geri alma: işlemden önceki form ve senaryolar. */
+export interface UndoState {
+  message: string;
+  input: CalcInput;
+  scenarios: Scenario[];
+}
+
+export const MAX_SCENARIOS = 6;
+
 interface State {
   input: CalcInput;
   scenarios: Scenario[];
@@ -39,6 +48,9 @@ interface State {
   notices: string[];
   /** Form dışarıdan yenilendiğinde artar (sıfırla / senaryo yükle). */
   formVersion: number;
+  undo: UndoState | null;
+  undoLast: () => void;
+  dismissUndo: () => void;
   set: (p: Partial<CalcInput>) => void;
   /** Standardı değiştirir; kapsam dışı gaz/tehlikeyi geçerli değere çeker. */
   setStandard: (s: StandardId) => void;
@@ -59,6 +71,20 @@ export const useStore = create<State>()(
       discharged: false,
       notices: [],
       formVersion: 0,
+      undo: null,
+      undoLast: () =>
+        set((s) =>
+          s.undo
+            ? {
+                input: s.undo.input,
+                scenarios: s.undo.scenarios,
+                undo: null,
+                notices: [],
+                formVersion: s.formVersion + 1,
+              }
+            : {},
+        ),
+      dismissUndo: () => set({ undo: null }),
       set: (p) =>
         set((s) => {
           // standart/tehlike/gaz değişince manuel konsantrasyon override'ı sıfırlanır
@@ -79,10 +105,18 @@ export const useStore = create<State>()(
       },
       dismissNotices: () => set({ notices: [] }),
       reset: () =>
-        set((s) => ({ input: { ...initialInput }, discharged: false, notices: [], formVersion: s.formVersion + 1 })),
+        set((s) => ({
+          undo: { message: 'Form sıfırlandı.', input: s.input, scenarios: s.scenarios },
+          input: { ...initialInput },
+          discharged: false,
+          notices: [],
+          formVersion: s.formVersion + 1,
+        })),
       toggleDischarge: () => set((s) => ({ discharged: !s.discharged })),
       addScenario: () =>
         set((s) => {
+          // Eski kayıt sessizce silinmez; arayüz sınırda kullanıcıdan yer açmasını ister.
+          if (s.scenarios.length >= MAX_SCENARIOS) return {};
           const vs = [
             s.input.floorVoid?.protected ? `döş.${s.input.floorVoid.heightM}m` : '',
             s.input.ceilingVoid?.protected ? `tav.${s.input.ceilingVoid.heightM}m` : '',
@@ -97,16 +131,25 @@ export const useStore = create<State>()(
                 label: `${s.input.gasId} · ${s.input.standard} · ${hazardLabel(s.input.standard, s.input.hazard)} · ${s.input.L}×${s.input.W}×${s.input.H}m${vs ? ` +${vs}` : ''}`,
                 input: { ...s.input },
               },
-            ].slice(-6),
+            ],
           };
         }),
-      removeScenario: (id) => set((s) => ({ scenarios: s.scenarios.filter((x) => x.id !== id) })),
+      removeScenario: (id) =>
+        set((s) => ({
+          undo: { message: 'Senaryo silindi.', input: s.input, scenarios: s.scenarios },
+          scenarios: s.scenarios.filter((x) => x.id !== id),
+        })),
       loadScenario: (id) =>
         set((s) => {
           const found = s.scenarios.find((x) => x.id === id);
           if (!found) return {};
           const { input, warnings } = sanitizeInput(found.input, initialInput);
-          return { input, notices: warnings, formVersion: s.formVersion + 1 };
+          return {
+            undo: { message: 'Senaryo forma yüklendi.', input: s.input, scenarios: s.scenarios },
+            input,
+            notices: warnings,
+            formVersion: s.formVersion + 1,
+          };
         }),
       gasDef: () => {
         const { gasId } = get().input;

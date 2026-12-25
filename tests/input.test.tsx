@@ -139,10 +139,10 @@ describe('kayıtlı veri', () => {
 describe('gerçek dolum ve en yüksek sıcaklık', () => {
   it('tüp tam doluysa uyarır, gerçek dolum girilince güvenli görünür', () => {
     render(<App />);
-    expect(screen.getByText('%10.15')).toBeTruthy(); // 3 × 46 kg, 40 °C: x = 138·0.14742/180
+    expect(screen.getByText('%10,15')).toBeTruthy(); // 3 × 46 kg, 40 °C: x = 138·0.14742/180
     expect(screen.getByText(/DİKKAT: En yüksek sıcaklıkta \(40 °C\)/)).toBeTruthy();
     type(/Tüp başına dolum/, '32,93');
-    expect(screen.getByText('%7.49')).toBeTruthy();
+    expect(screen.getByText('%7,49')).toBeTruthy();
     expect(screen.queryByText(/DİKKAT: En yüksek/)).toBeNull();
   });
 
@@ -158,7 +158,7 @@ describe('gerçek dolum ve en yüksek sıcaklık', () => {
     render(<App />);
     type(/Tüp başına dolum/, '50');
     type(/Tüp başına dolum/, '40');
-    expect(screen.getByText('98.78 kg')).toBeTruthy();
+    expect(screen.getByText('98,78 kg')).toBeTruthy();
   });
 
   it('en yüksek sıcaklığı olmayan eski kayıt bildirilir', () => {

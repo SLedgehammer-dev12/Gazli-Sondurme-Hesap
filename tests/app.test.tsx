@@ -22,7 +22,7 @@ describe('App render', () => {
     expect(screen.getByText('Gazlı Söndürme Hesap Aracı')).toBeTruthy();
     expect(screen.getByText('180 m³')).toBeTruthy();
     // HFC-227ea NFPA2001 C-elektrik %7: V=180, S(20°C)=0.13716 → 180/0.13716×7/93 ≈ 98.78 kg
-    expect(screen.getByText('98.78 kg')).toBeTruthy();
+    expect(screen.getByText('98,78 kg')).toBeTruthy();
   });
 
   it('3D sahne WebGL yokken fallback gösterir, hesaplar çalışır', async () => {
@@ -31,7 +31,7 @@ describe('App render', () => {
     const fallback = await screen.findByText(/WebGL yok/i, {}, { timeout: 4000 });
     expect(fallback).toBeTruthy();
     // fallback'e rağmen sonuç kartı ayakta
-    expect(screen.getByText('98.78 kg')).toBeTruthy();
+    expect(screen.getByText('98,78 kg')).toBeTruthy();
   });
 });
 
@@ -47,14 +47,14 @@ describe('kullanıcı akışı', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Tehlike sınıfı/), { target: { value: 'B' } });
     // S=0.13716, 180/0.13716×8.7/91.3 ≈ 125.05 kg
-    expect(screen.getByText('125.05 kg')).toBeTruthy();
+    expect(screen.getByText('125,05 kg')).toBeTruthy();
   });
 
   it('gaz IG-55 seçilince sonuç m³ + O₂ gösterir', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Söndürme gazı/), { target: { value: 'IG-55' } });
     // IG-55 NFPA2001 C-elektrik %42.7: m=(180/0.70812)·ln(100/57.3) ≈ 141.55 kg → Vref ≈ 100.24 m³
-    expect(screen.getByText('100.24 m³')).toBeTruthy();
+    expect(screen.getByText('100,24 m³')).toBeTruthy();
     expect(screen.getByText(/Deşarj sonrası O₂/)).toBeTruthy();
   });
 
@@ -93,10 +93,10 @@ describe('standart öncelikli akış', () => {
 
   it('standart değişince tehlike sıfırlanır ve sonuç yeniden hesaplanır', () => {
     render(<App />);
-    expect(screen.getByText('98.78 kg')).toBeTruthy(); // NFPA C-elektrik %7
+    expect(screen.getByText('98,78 kg')).toBeTruthy(); // NFPA C-elektrik %7
     fireEvent.click(screen.getByRole('radio', { name: /EN 15004/ }));
     // tehlike A-yüzey'e döndü: FM-200 EN A-yüzey %7.9 → 112.57 kg
-    expect(screen.getByText('112.57 kg')).toBeTruthy();
+    expect(screen.getByText('112,57 kg')).toBeTruthy();
     expect(screen.queryByRole('option', { name: /Enerjili elektrik/ })).toBeNull();
   });
 
@@ -231,7 +231,7 @@ describe('konsantrasyon override', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Tasarım konsantrasyonu/), { target: { value: '8' } });
     fireEvent.click(screen.getByText('Tablo değerine sıfırla'));
-    expect(screen.getByText('98.78 kg')).toBeTruthy();
+    expect(screen.getByText('98,78 kg')).toBeTruthy();
   });
 });
 
@@ -243,14 +243,14 @@ describe('Faz B: doğrulama ve izlenebilirlik', () => {
 
   it('MEC × güvenlik faktörü izlenebilirliği görünür', () => {
     render(<App />);
-    expect(screen.getByText(/A sınıfı MEC %5\.2 × 1\.35 = %7\.02/)).toBeTruthy();
+    expect(screen.getByText(/A sınıfı MEC %5,2 × 1,35 = %7,02/)).toBeTruthy();
   });
 
   it('inert seçilince kütle (kg) de gösterilir', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText(/Söndürme gazı/), { target: { value: 'IG-55' } });
     // V=180, C-elektrik %42.7 → m ≈ 141.55 kg
-    expect(screen.getByText(/≈ 141\.55 kg/)).toBeTruthy();
+    expect(screen.getByText(/≈ 141,55 kg/)).toBeTruthy();
   });
 });
 
@@ -291,7 +291,7 @@ describe('CO₂ modülü', () => {
     fireEvent.click(screen.getByRole('radio', { name: /NFPA 12/ }));
     // V=180 m³ (127.36–1415 aralığı) → q = 0.80 kg/m³, W = 180 × 0.80 = 144 kg
     expect(screen.getAllByText(/144 kg/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/CO₂ flooding factor q = 0\.8 kg\/m³/)).toBeTruthy();
+    expect(screen.getByText(/CO₂ flooding factor q = 0,8 kg\/m³/)).toBeTruthy();
   });
 
   it('CO₂ açıklık telafisi girilince sonuç ve döküm güncellenir', () => {
@@ -300,7 +300,7 @@ describe('CO₂ modülü', () => {
     expect(screen.getAllByText(/144 kg/).length).toBeGreaterThan(0);
     fireEvent.change(screen.getByLabelText(/Kapatılamayan açıklık alanı/), { target: { value: '0.5' } });
     expect(screen.getByText(/CO₂ telafi: temel 144 kg/)).toBeTruthy();
-    expect(screen.getByText(/açıklık 55\.48 kg/)).toBeTruthy();
+    expect(screen.getByText(/açıklık 55,48 kg/)).toBeTruthy();
   });
 });
 

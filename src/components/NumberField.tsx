@@ -18,12 +18,19 @@ export default function NumberField(props: {
   label: string;
   value: number;
   min?: number;
+  max?: number;
+  /** Değer bundan büyük olmalı (ör. ölçülerde 0). */
+  above?: number;
+  /** Bunun üstü engellenmez, yalnız uyarılır. */
+  usualMax?: number;
+  /** Alanlar arası kuralın hatası (ör. en yüksek < en düşük sıcaklık). */
+  problem?: string | null;
   onChange: (v: number) => void;
   /** Verilirse boş alan geçerlidir ve bu işlev çağrılır (ör. tablo değerine dön). */
   onClear?: () => void;
   hint?: string;
 }) {
-  const { label, value, min, onChange, onClear, hint } = props;
+  const { label, value, min, max, above, usualMax, problem, onChange, onClear, hint } = props;
   const { report, formVersion } = useContext(FormValidityContext);
   const id = useId();
   const editing = useRef(false);
@@ -66,6 +73,10 @@ export default function NumberField(props: {
       onClear?.();
     } else if (parsed.kind === 'invalid') {
       setFieldError(parsed.message);
+    } else if (above !== undefined && parsed.value <= above) {
+      setFieldError(`${formatDecimal(above)} değerinden büyük olmalı`);
+    } else if (max !== undefined && parsed.value > max) {
+      setFieldError(`en çok ${formatDecimal(max)} olabilir`);
     } else if (min !== undefined && parsed.value < min) {
       setFieldError(`en az ${formatDecimal(min)} olmalı`);
     } else {
@@ -74,6 +85,10 @@ export default function NumberField(props: {
     }
   };
 
+  const shownError = error ?? problem ?? null;
+  const unusual = shownError === null && usualMax !== undefined && value > usualMax;
+  const noteId = `${id}-not`;
+
   return (
     <label className="field">
       <span>{label}</span>
@@ -81,14 +96,24 @@ export default function NumberField(props: {
         type="text"
         inputMode="decimal"
         value={text}
-        aria-invalid={error !== null}
+        aria-invalid={shownError !== null}
+        aria-describedby={shownError !== null || unusual ? noteId : undefined}
         onChange={(e) => handleChange(e.target.value)}
         onBlur={() => {
           editing.current = false;
           if (text.trim() === '') showValue();
         }}
       />
-      {error !== null && <small className="fielderror">{error}</small>}
+      {shownError !== null && (
+        <small id={noteId} className="fielderror">
+          {shownError}
+        </small>
+      )}
+      {unusual && (
+        <small id={noteId} className="fieldwarn">
+          Alışılmadık büyüklükte. Değeri ve birimi kontrol edin.
+        </small>
+      )}
       {hint && <small>{hint}</small>}
     </label>
   );
