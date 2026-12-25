@@ -4,7 +4,15 @@ on:
   push:
     tags:
       - 'v*'
+  # Başarısız kalan paketleri var olan bir etiketten yeniden üretmek için
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Paketlenecek etiket (ör. v1.1.0)'
+        required: true
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
 
 permissions:
   contents: write
@@ -15,6 +23,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -31,6 +41,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -40,7 +52,7 @@ jobs:
       - name: Extract release notes from CHANGELOG
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
+          VERSION="${RELEASE_TAG#v}"
           awk -v ver="$VERSION" '/^## \[/{if(found)exit; if(index($0,"[" ver "]")){found=1}} found' CHANGELOG.md > release-notes.md || true
           if [ ! -s release-notes.md ]; then
             echo "Sürüm notları için CHANGELOG.md dosyasına bakın." > release-notes.md
@@ -48,6 +60,7 @@ jobs:
       - name: Upload exe to Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           files: release/*.exe
           body_path: release-notes.md
           generate_release_notes: false
@@ -55,9 +68,11 @@ jobs:
   build-mac:
     name: macOS arm64 dmg
     needs: verify
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -67,5 +82,6 @@ jobs:
       - name: Upload dmg to Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           files: release/*.dmg
           generate_release_notes: false
