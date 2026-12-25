@@ -3,6 +3,7 @@ import {
   hazardsForStandard,
   OTHER_FUEL,
   type CalcInput,
+  type Notch,
   type StandardId,
   type VoidSpace,
 } from '../lib/calc';
@@ -59,6 +60,11 @@ export function sanitizeInput(raw: Partial<CalcInput>, defaults: CalcInput): { i
       warnings.push(`Kayıtlı ${name} bilgisi okunamadı; boşluk kaldırıldı.`);
     }
   }
+  const notch = input.notch as Partial<Notch> | null | undefined;
+  if (notch !== undefined && (notch === null || !Number.isFinite(notch.l) || !Number.isFinite(notch.w))) {
+    delete input.notch;
+    warnings.push('Kayıtlı eksik köşe ölçüsü okunamadı; mahal dikdörtgen sayıldı.');
+  }
   for (const [key, name] of [
     ['customC', 'tasarım konsantrasyonu'],
     ['fillKg', 'tüp dolumu'],
@@ -66,13 +72,21 @@ export function sanitizeInput(raw: Partial<CalcInput>, defaults: CalcInput): { i
     ['leakExponent', 'kaçak akış üssü'],
     ['protectedHeightM', 'korunan yükseklik'],
     ['enclosurePa', 'mahal basınç dayanımı'],
+    ['peakFlowPct', 'en yüksek debi'],
   ] as const) {
     if (input[key] != null && !Number.isFinite(input[key])) {
       input[key] = undefined;
       warnings.push(`Kayıtlı ${name} okunamadı; varsayılan değer kullanıldı.`);
     }
   }
-  for (const key of ['fillKg', 'leakAreaCm2', 'leakExponent', 'protectedHeightM', 'enclosurePa'] as const) {
+  for (const key of [
+    'fillKg',
+    'leakAreaCm2',
+    'leakExponent',
+    'protectedHeightM',
+    'enclosurePa',
+    'peakFlowPct',
+  ] as const) {
     if (input[key] === null) input[key] = undefined;
   }
   if (input.fuel !== undefined && typeof input.fuel !== 'string') input.fuel = undefined;

@@ -121,12 +121,12 @@ describe('CO₂ tahliye alanı (NFPA 12 §5.6.2.2)', () => {
 
   it('X = 239·Q/√P', () => {
     const r = co2({ enclosurePa: 1000 });
-    expect(r.ventByStandard).toBe(true);
+    expect(r.ventBasis).toBe('nfpa12');
     expect(r.ventAreaM2).toBeCloseTo((239 * r.agentKg!) / 1e6, 2); // 1 dk boşalma, 1 kPa
   });
 
   it('basınç girilmezse şematik kalır', () => {
-    expect(co2({}).ventByStandard).toBeUndefined();
+    expect(co2({}).ventBasis).toBe('sematik');
     expect(() => co2({ enclosurePa: 0 })).toThrow(/basınç/);
   });
 });

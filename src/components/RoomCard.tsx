@@ -3,7 +3,9 @@ import {
   MAX_ALTITUDE_M,
   MAX_TEMP_C,
   MIN_TEMP_C,
+  floorAreaM2,
   minHoldTimeMin,
+  round2,
   volumeBreakdown,
   type CalcInput,
   type GasDef,
@@ -106,6 +108,42 @@ export default function RoomCard({ name, onRename, onRemove, input, gas, set }: 
         <NumberField label="Genişlik W (m)" value={input.W} above={0} usualMax={200} onChange={(v) => set({ W: v })} />
         <NumberField label="Yükseklik H (m)" value={input.H} above={0} usualMax={30} onChange={(v) => set({ H: v })} />
       </div>
+      <label className="field">
+        <span>Mahal biçimi</span>
+        <select
+          value={input.notch ? 'L' : ''}
+          onChange={(e) =>
+            set({ notch: e.target.value ? { l: round2(input.L / 3), w: round2(input.W / 3) } : undefined })
+          }
+        >
+          <option value="">Dikdörtgen</option>
+          <option value="L">L biçimli (bir köşesi eksik)</option>
+        </select>
+      </label>
+      {input.notch && (
+        <>
+          <div className="row2">
+            <NumberField
+              label="Eksik köşenin boyu, L yönünde (m)"
+              value={input.notch.l}
+              above={0}
+              problem={input.notch.l >= input.L ? 'uzunluktan küçük olmalı' : null}
+              onChange={(l) => set({ notch: { ...input.notch!, l } })}
+            />
+            <NumberField
+              label="Eksik köşenin eni, W yönünde (m)"
+              value={input.notch.w}
+              above={0}
+              problem={input.notch.w >= input.W ? 'genişlikten küçük olmalı' : null}
+              onChange={(w) => set({ notch: { ...input.notch!, w } })}
+            />
+          </div>
+          <p className="muted">
+            Uzunluk ve genişlik dıştan dışa en büyük ölçülerdir. Taban alanı {formatDecimal(round2(floorAreaM2(input)))}{' '}
+            m².
+          </p>
+        </>
+      )}
       <div className="row2">
         <NumberField
           label="Geçirimsiz hacim (m³)"
@@ -195,6 +233,34 @@ export default function RoomCard({ name, onRename, onRemove, input, gas, set }: 
             onChange={(v) => set({ enclosurePa: v })}
             onClear={() => set({ enclosurePa: undefined })}
           />
+        </details>
+      )}
+      {gas.category === 'inert' && (
+        <details className="voids">
+          <summary>Basınç tahliyesi</summary>
+          <p className="muted">
+            İkisi de girilirse tahliye alanı hesaplanır. Ortalama debi kullanmayın: boşalmanın başındaki en yüksek debi
+            ortalamadan birkaç kat büyük olabilir.
+          </p>
+          <div className="row2">
+            <NumberField
+              label="Mahalin dayanabileceği basınç (Pa)"
+              value={input.enclosurePa ?? NaN}
+              above={0}
+              hint="Değeri yapı mühendisi verir"
+              onChange={(v) => set({ enclosurePa: v })}
+              onClear={() => set({ enclosurePa: undefined })}
+            />
+            <NumberField
+              label="En yüksek debi (saniyede %)"
+              value={input.peakFlowPct ?? NaN}
+              above={0}
+              max={100}
+              hint="Kurulu gazın bir saniyede boşalan en büyük payı; üretici akış hesabından"
+              onChange={(v) => set({ peakFlowPct: v })}
+              onClear={() => set({ peakFlowPct: undefined })}
+            />
+          </div>
         </details>
       )}
       <h3>Sızdırmazlık ve tutma süresi</h3>

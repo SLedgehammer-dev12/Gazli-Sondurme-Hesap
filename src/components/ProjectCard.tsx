@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { projectCsv } from '../lib/csv';
+import { download } from '../lib/download';
 import { MAX_FILE_BYTES, projectFileName, serializeProject } from '../store/projectFile';
 import { currentRooms, MAX_ROOMS, useStore, type ProjectInfo } from '../store/useStore';
 
@@ -10,17 +11,8 @@ const FIELDS: { key: keyof ProjectInfo; label: string }[] = [
   { key: 'revision', label: 'Revizyon' },
 ];
 
-function download(content: string, type: string, name: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 /** Proje bilgisi, dosyası ve mahal listesi. Bilgiler rapora yazılır, hesaba girmez. */
-export default function ProjectCard() {
+export default function ProjectCard({ invalidRoom }: { invalidRoom: number | null }) {
   const { project, setProject, rooms, activeRoom, addRoom, selectRoom, newProject, openProject } = useStore();
   const [infoOpen, setInfoOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +25,7 @@ export default function ProjectCard() {
       rooms: currentRooms(s),
       activeRoom: s.activeRoom,
       scenarios: s.scenarios,
+      reserve: s.reserve,
     });
     download(json, 'application/json', projectFileName(s.project));
   };
@@ -40,7 +33,7 @@ export default function ProjectCard() {
   const saveTable = () => {
     const s = useStore.getState();
     const name = projectFileName(s.project).replace(/\.json$/, '.csv');
-    download(projectCsv(currentRooms(s)), 'text/csv;charset=utf-8', name);
+    download(projectCsv(currentRooms(s), invalidRoom), 'text/csv;charset=utf-8', name);
   };
 
   const open = async (file: File | undefined) => {

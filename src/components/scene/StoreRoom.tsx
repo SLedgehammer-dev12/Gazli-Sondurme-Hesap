@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { StoreRoom } from '../../lib/scene/layout';
 import { useDisposable, type Kit } from './Instances';
-import { Box, CutAway } from './parts';
+import { Box, CutAway, useTransparency } from './parts';
 import { epoxyTexture, signTexture } from './textures';
 
 /** Ortak duvar gizlendiğinde iki odanın ayrımını gösteren kesik duvar yüksekliği (m). */
@@ -13,12 +13,14 @@ export default function StoreRoomShell({
   wallT: t,
   slabT,
   closed,
+  transparency,
   kit,
 }: {
   room: StoreRoom;
   wallT: number;
   slabT: number;
   closed: boolean;
+  transparency: number;
   kit: Kit;
 }) {
   const { x0, x1, halfZ, floorY, topY, door } = room;
@@ -44,6 +46,8 @@ export default function StoreRoomShell({
       plane: new THREE.PlaneGeometry(1, 1),
     };
   }, [lx, halfZ]);
+
+  useTransparency([res.wall, res.roof, res.door], transparency);
 
   const louver = Math.min(0.5, lx * 0.3);
   return (

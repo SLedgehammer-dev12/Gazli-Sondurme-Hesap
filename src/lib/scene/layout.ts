@@ -2,7 +2,7 @@
  * Mahal donanımı, tüp odası, çatı ve personel yerleşimi (SAF hesap, yalnızca görsel).
  * Buradaki hiçbir ölçü gaz hesabına girmez.
  */
-import type { PipeSeg, V3 } from './geometry';
+import { cornerEdges, inCorner, type Corner, type PipeSeg, type V3 } from './geometry';
 
 // ---------------------------------------------------------------- mahal donanımı
 
@@ -168,6 +168,19 @@ export function roomLayout(kind: RoomKind, l: number, w: number, h: number): Roo
   }
   if ((kind === 'pano' || kind === 'veri') && h - unitH >= 0.8) plan.trayY = unitH + 0.35;
   return plan;
+}
+
+/** Eksik köşeye denk gelen birimleri çıkarır; grup kalan birimlere kadar kısalır. */
+export function withoutCorner(plan: RoomPlan, l: number, w: number, corner: Corner | undefined): RoomPlan {
+  if (!corner) return plan;
+  const blocked = (u: { x: number; z: number }) =>
+    inCorner(u.x + plan.unitW / 2, u.z - plan.unitD / 2, l, w, corner, 0.1);
+  const units = plan.units.filter((u) => !blocked(u));
+  const rows = plan.rows.flatMap((r) => {
+    const left = units.filter((u) => u.z === r.z && u.x > r.x0 && u.x < r.x1);
+    return left.length > 0 ? [{ z: r.z, x0: r.x0, x1: Math.max(...left.map((u) => u.x)) + plan.unitW / 2 }] : [];
+  });
+  return { ...plan, units, rows };
 }
 
 /** Eşit aralıklı merkez konumları: [-len/2, len/2] aralığını en çok `pitch` adımla böler. */
@@ -372,16 +385,21 @@ export function personnelLayout(s: {
   /** Sıradaki birimlerin derinliği */
   unitD: number;
   store: StoreRoom | null;
+  corner?: Corner;
 }): Person[] {
   const people: Person[] = [];
   const rowFront = s.rows.length > 0 ? Math.max(...s.rows.map((r) => r.z)) + s.unitD / 2 : -s.w / 2;
   if (s.occupied && s.doorX !== null && s.h >= 1.9 && s.w / 2 - rowFront >= 1.2) {
     const { doorX } = s;
-    const z = rowFront + 0.6;
+    const z0 = rowFront + 0.6;
+    const edge = s.corner && cornerEdges(s.l, s.w, s.corner);
     const maxX = s.l / 2 - 0.5;
     [1.6, 3.1].forEach((dx, i) => {
       const x = doorX + dx;
       if (x > maxX) return;
+      // eksik köşenin duvarı önünde dur
+      const z = edge && x > edge.x - 0.4 ? Math.max(z0, edge.z + 0.4) : z0;
+      if (z > s.w / 2 - 0.4) return;
       const outX = doorX + (i === 0 ? 0.9 : -0.6);
       people.push({
         path: [
@@ -421,6 +439,8 @@ export interface SceneDims {
   storeHalfZ: number;
   /** Tavan üstündeki çatı yüksekliği (çizilmiyorsa 0) */
   roofH: number;
+  /** L biçimli mahalde eksik köşenin eni (yoksa 0) */
+  cornerW?: number;
 }
 
 /** Kutunun sekiz köşesini de kadraja alan en yakın kamera uzaklığı (`dir`: hedeften kameraya). */
@@ -451,7 +471,7 @@ export function cameraPose(view: SceneView, s: SceneDims, aspect: number): Camer
   if (view === 'ic') {
     const eye = s.roomBottom + Math.min(1.7, s.roomH * 0.6);
     return {
-      position: [s.l / 2 - Math.min(0.4, s.l * 0.1), eye, s.w / 2 - Math.min(0.35, s.w * 0.1)],
+      position: [s.l / 2 - Math.min(0.4, s.l * 0.1), eye, s.w / 2 - Math.min(0.35, (s.w - (s.cornerW ?? 0)) * 0.1)],
       target: [-s.l * 0.2, eye - 0.3, -s.w * 0.4],
       fov: 68,
     };

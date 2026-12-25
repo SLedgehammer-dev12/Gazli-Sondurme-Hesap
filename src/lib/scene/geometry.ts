@@ -75,6 +75,42 @@ export function nozzleLayout(l: number, w: number, maxAreaM2: number, maxSpacing
   return out;
 }
 
+/** L biçimli mahalin eksik köşesi; çizimde arka sağ (+X, −Z) köşededir. */
+export interface Corner {
+  l: number;
+  w: number;
+}
+
+/** Eksik köşenin mahal içindeki kenarları: bölge x > `x` ve z < `z`. */
+export const cornerEdges = (l: number, w: number, c: Corner) => ({ x: l / 2 - c.l, z: -w / 2 + c.w });
+
+/** Nokta eksik köşenin içinde mi (`margin` kadar yakını dahil)? */
+export function inCorner(x: number, z: number, l: number, w: number, c: Corner | undefined, margin = 0): boolean {
+  if (!c) return false;
+  const e = cornerEdges(l, w, c);
+  return x > e.x - margin && z < e.z + margin;
+}
+
+/** L biçimli mahal iki dikdörtgene ayrılır; ana boru hattı ikisinin de içinde kalan `mainZ` boyunca gider. */
+export function roomNozzles(
+  l: number,
+  w: number,
+  corner: Corner | undefined,
+  maxAreaM2: number,
+  maxSpacingM: number,
+): { nozzles: [number, number][]; mainZ: number } {
+  if (!corner) return { nozzles: nozzleLayout(l, w, maxAreaM2, maxSpacingM), mainZ: 0 };
+  const front = nozzleLayout(l, w - corner.w, maxAreaM2, maxSpacingM).map(([x, z]): [number, number] => [
+    x,
+    z + corner.w / 2,
+  ]);
+  const back = nozzleLayout(l - corner.l, corner.w, maxAreaM2, maxSpacingM).map(([x, z]): [number, number] => [
+    x - corner.l / 2,
+    z - (w - corner.w) / 2,
+  ]);
+  return { nozzles: [...front, ...back], mainZ: cornerEdges(l, w, corner).z > -0.1 ? corner.w / 2 : 0 };
+}
+
 /** Yükseklik, nozul maks. yüksekliğini aşarsa kaç sıra (tier) nozul gerekir? */
 export function nozzleTiers(height: number, maxHeightM: number): number {
   return Math.max(1, Math.ceil(height / Math.max(0.1, maxHeightM)));
@@ -94,19 +130,26 @@ export function nozzleLevels(yBottom: number, h: number, tiers: number, drop = 0
  * korunan her katmanın tavan hattı → her nozula dal + iniş. Kopukluk olmaz.
  * Korunmayan boşluk gaz almadığı için hattı da çizilmez.
  */
-export function buildPipePlan(args: { riserX: number; manifoldY: number; layers: LayerPlan[] }): PipeSeg[] {
-  const { riserX, manifoldY } = args;
+export function buildPipePlan(args: {
+  riserX: number;
+  manifoldY: number;
+  layers: LayerPlan[];
+  /** Tavan ana hattının z konumu */
+  mainZ?: number;
+}): PipeSeg[] {
+  const { riserX, manifoldY, mainZ = 0 } = args;
   const layers = args.layers.filter((x) => x.on && x.nozzles.length > 0);
   if (layers.length === 0) return [];
   const kots = [manifoldY, ...layers.map((x) => x.ceilingY)];
   const segs: PipeSeg[] = [{ a: [riserX, Math.min(...kots), 0], b: [riserX, Math.max(...kots), 0], kind: 'main' }];
   for (const { ceilingY: y, nozzles, levels } of layers) {
     const xs = [...new Set(nozzles.map(([x]) => x))];
-    segs.push({ a: [riserX, y, 0], b: [Math.max(...xs), y, 0], kind: 'main' });
+    if (mainZ !== 0) segs.push({ a: [riserX, y, 0], b: [riserX, y, mainZ], kind: 'main' });
+    segs.push({ a: [riserX, y, mainZ], b: [Math.max(...xs), y, mainZ], kind: 'main' });
     for (const x of xs) {
       const zs = nozzles.filter((n) => n[0] === x).map((n) => n[1]);
-      const z0 = Math.min(0, ...zs);
-      const z1 = Math.max(0, ...zs);
+      const z0 = Math.min(mainZ, ...zs);
+      const z1 = Math.max(mainZ, ...zs);
       if (z1 - z0 > 1e-6) segs.push({ a: [x, y, z0], b: [x, y, z1], kind: 'branch' });
       const bottom = Math.min(...levels);
       for (const z of zs) segs.push({ a: [x, y, z], b: [x, bottom, z], kind: 'drop' });

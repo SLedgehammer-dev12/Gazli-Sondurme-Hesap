@@ -1,5 +1,5 @@
-import { useRef, type ReactNode } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { V3 } from '../../lib/scene/geometry';
 import type { Kit } from './Instances';
@@ -24,6 +24,21 @@ export function CutAway({
     ref.current.visible = closed || side < 0;
   }, -1);
   return <group ref={ref}>{children}</group>;
+}
+
+/** Malzemeleri saydamlaştırır (0 opak, 1 görünmez). Saydam yüzey arkasındaki boruyu gizlemez. */
+export function useTransparency(materials: THREE.Material[], transparency: number): void {
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    const clear = transparency > 0;
+    for (const m of materials) {
+      if (m.transparent !== clear) m.needsUpdate = true;
+      m.transparent = clear;
+      m.opacity = 1 - transparency;
+      m.depthWrite = !clear;
+    }
+    invalidate();
+  });
 }
 
 export function Box({ p, s, mat, kit, cast = false }: { p: V3; s: V3; mat: THREE.Material; kit: Kit; cast?: boolean }) {

@@ -102,10 +102,18 @@ export interface RoomInput {
   sealing?: SealingLevel;
   /** Hedef tutma süresi (dk) – standart minimum 10 dk. */
   holdTimeMin?: number;
+  /** L biçimli mahalde dikdörtgenden (L×W) çıkarılan köşe: boy (L yönünde) ve en (W yönünde), m. */
+  notch?: Notch;
   /** Yükseltilmiş döşeme boşluğu (taban oda ile aynı). protected ise aynı sistem korur. */
   floorVoid?: VoidSpace;
   /** Asma tavan boşluğu (taban oda ile aynı). protected ise aynı sistem korur. */
   ceilingVoid?: VoidSpace;
+}
+
+/** L biçimli mahalin eksik köşesi. */
+export interface Notch {
+  l: number;
+  w: number;
 }
 
 /** Ara katman boşluğu: yükseklik (m) + aynı sistemle korunuyor mu? */
@@ -142,8 +150,10 @@ export interface CalcInput extends RoomInput {
   protectedHeightM?: number;
   /** Tutma süresince havayı karıştıran cihaz çalışıyor mu? Yoksa bilinmiyor. */
   airMixing?: 'evet' | 'hayir';
-  /** Mahalin dayanabileceği basınç (Pa) – NFPA 12 §5.6.2 tahliye alanı. */
+  /** Mahalin dayanabileceği basınç (Pa) – CO₂ ve inert gazda tahliye alanı. */
   enclosurePa?: number;
+  /** İnert gazda en yüksek anlık debi: kurulu gazın saniyede boşalan yüzdesi (üretici akış hesabından). */
+  peakFlowPct?: number;
   /** NFPA 12 Tablo 5.3.2.2 malzemesi (yalnız CO₂ yüzey yangını); yoksa %34. */
   co2Material?: string;
   /** NFPA 12 §5.3.5.1 – kapatılamayan açıklık alanı (m², akış katsayısı dahil). */
@@ -190,8 +200,10 @@ export interface HoldTimeResult {
 export interface CalcResult {
   /** Korunan yükseklik girilmediyse veya gaz CO₂ ise yok. */
   holdTime?: HoldTimeResult;
-  /** Tahliye alanı NFPA 12 §5.6.2.2 ile hesaplandı (yoksa şematik). */
-  ventByStandard?: boolean;
+  /** Tahliye alanının dayanağı: NFPA 12 §5.6.2.2, inert gazda en yüksek debi veya şematik hız. */
+  ventBasis?: 'nfpa12' | 'debi' | 'sematik';
+  /** `debi` dayanağında en yüksek kütle debisi (kg/s). */
+  peakFlowKgS?: number;
   /** CO₂'de yok (tasarım değeri zaten ölümcül). */
   achieved?: AchievedConcentration;
   vNet: number;

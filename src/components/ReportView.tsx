@@ -11,13 +11,16 @@ import {
 import { co2MaterialList } from '../data/validate';
 import { formatDecimal as nf } from '../lib/parse';
 import type { ProjectInfo, Scenario } from '../store/useStore';
-import { climateText, holdTimeText } from './ResultDetails';
+import PlanDrawing from './PlanDrawing';
+import { climateText, holdTimeText, ventText, ventTitle } from './ResultDetails';
 import { ResultCells, ResultHeadCells } from './ScenarioTable';
 import { APP_VERSION } from '../lib/version';
 
 export interface ReportViewProps {
   project?: ProjectInfo;
   roomName?: string;
+  /** Ortak tüp grubu. */
+  bank?: string;
   scenarios?: Scenario[];
   input: CalcInput;
   gas: GasDef;
@@ -27,6 +30,10 @@ export interface ReportViewProps {
   result: CalcResult;
   cylOptions: CylinderOption[];
   cylCount: number;
+  /** Seçili tüpün gerçek dolumu. */
+  cylFill?: number;
+  /** Planda çizilen tüp sayısı; ortak grupta grubun tamamı. */
+  bankCount?: number;
   cylSelectedLabel: string;
   generatedAt: string;
 }
@@ -39,6 +46,7 @@ export default function ReportView(props: ReportViewProps) {
   const { input, gas, standardLabel, gasRefLabel, steps, result, cylOptions, cylCount, cylSelectedLabel, generatedAt } =
     props;
   const needed = gas.category === 'inert' ? (result.agentM3 ?? 0) : (result.agentKg ?? 0);
+  const fillOf = (c: CylinderOption) => (c.label === cylSelectedLabel && props.cylFill) || c.capacity;
   const voidText =
     [
       input.floorVoid
@@ -64,7 +72,11 @@ export default function ReportView(props: ReportViewProps) {
     ['Söndürme gazı', gas.name],
     ['Konsantrasyon kaynağı', concentrationSource],
     ['Tehlike sınıfı', hazardText(input)],
-    ['Mahal (L×W×H)', `${nf(input.L)} × ${nf(input.W)} × ${nf(input.H)} m`],
+    [
+      'Mahal (L×W×H)',
+      `${nf(input.L)} × ${nf(input.W)} × ${nf(input.H)} m` +
+        (input.notch ? `, L biçimli (eksik köşe ${nf(input.notch.l)} × ${nf(input.notch.w)} m)` : ''),
+    ],
     ['Boşluklar', voidText],
     ['Geçirimsiz hacim', `${nf(input.deductM3)} m³`],
     ['Rakım', `${nf(input.altitudeM)} m`],
@@ -79,7 +91,8 @@ export default function ReportView(props: ReportViewProps) {
     rows.push(['Yanıcı malzeme', material?.label ?? 'Belirtilmedi (asgari %34)']);
   }
   if (input.energizedAbove480V) rows.push(['480 V üstü enerjili kalan ekipman', 'Var']);
-  if (input.protectedHeightM !== undefined) {
+  const isCo2 = gas.category === 'co2';
+  if (!isCo2 && input.protectedHeightM !== undefined) {
     rows.push(['Korunan en yüksek nokta', `${nf(input.protectedHeightM)} m`]);
     rows.push([
       'Ölçülen kaçak alanı',
@@ -88,14 +101,20 @@ export default function ReportView(props: ReportViewProps) {
         : `${nf(input.leakAreaCm2)} cm² (10 Pa), n = ${nf(input.leakExponent ?? DEFAULT_LEAK_EXPONENT)}`,
     ]);
   }
-  if (input.enclosurePa !== undefined) rows.push(['Mahalin dayanabileceği basınç', `${nf(input.enclosurePa)} Pa`]);
-  if ((input.openingAreaM2 ?? 0) > 0) {
+  if (gas.category !== 'halocarbon' && input.enclosurePa !== undefined) {
+    rows.push(['Mahalin dayanabileceği basınç', `${nf(input.enclosurePa)} Pa`]);
+  }
+  if (gas.category === 'inert' && input.peakFlowPct !== undefined) {
+    rows.push(['En yüksek debi', `kurulu gazın saniyede %${nf(input.peakFlowPct)} kadarı`]);
+  }
+  if (props.bank) rows.push(['Tüp grubu', `Ortak grup ${props.bank} (yön vanalı)`]);
+  if (isCo2 && (input.openingAreaM2 ?? 0) > 0) {
     rows.push([
       'Kapatılamayan açıklık',
       `${nf(input.openingAreaM2!)} m² (taban kotu ${nf(input.openingHeightM ?? 0)} m)`,
     ]);
   }
-  if ((input.ventAirflowM3Min ?? 0) > 0) {
+  if (isCo2 && (input.ventAirflowM3Min ?? 0) > 0) {
     rows.push(['Kapatılamayan havalandırma', `${nf(input.ventAirflowM3Min!)} m³/dk`]);
   }
 
@@ -221,11 +240,8 @@ export default function ReportView(props: ReportViewProps) {
               <td>{nf(result.dischargeTimeS!)} s</td>
             </tr>
             <tr>
-              <th>{result.ventByStandard ? 'Tahliye alanı (NFPA 12 §5.6.2)' : 'Tahliye kapağı (şematik)'}</th>
-              <td>
-                {result.ventByStandard ? '' : '≈ '}
-                {nf(result.ventAreaM2!)} m²
-              </td>
+              <th>{ventTitle(result)}</th>
+              <td>{ventText(input, gas, result)}</td>
             </tr>
             {result.holdTime && (
               <tr>
@@ -251,7 +267,7 @@ export default function ReportView(props: ReportViewProps) {
           <thead>
             <tr>
               <th>Tüp</th>
-              <th>Kapasite</th>
+              <th>Tüp başına</th>
               <th>Adet</th>
             </tr>
           </thead>
@@ -260,9 +276,9 @@ export default function ReportView(props: ReportViewProps) {
               <tr key={c.id}>
                 <td>{c.label}</td>
                 <td>
-                  {nf(c.capacity)} {c.unit}
+                  {nf(fillOf(c))} {c.unit}
                 </td>
-                <td>{cylinderCount(needed, c.capacity)}</td>
+                <td>{cylinderCount(needed, fillOf(c))}</td>
               </tr>
             ))}
           </tbody>
@@ -276,6 +292,15 @@ export default function ReportView(props: ReportViewProps) {
             <li key={i}>{m}</li>
           ))}
         </ul>
+      </section>
+
+      <section className="report-plan">
+        <h2>5 · Plan (şematik)</h2>
+        <PlanDrawing
+          input={input}
+          cylId={cylOptions.find((c) => c.label === cylSelectedLabel)?.id ?? ''}
+          bankCount={props.bankCount ?? cylCount}
+        />
       </section>
 
       {scenarios.length > 0 && (

@@ -15,16 +15,36 @@ const VIEWS: { id: SceneView; label: string }[] = [
   { id: 'tup', label: 'Tüp odası' },
 ];
 
+/** Saydamlık kaydırıcısı, yüzde olarak. */
+function Transparency({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  return (
+    <label className="field inline">
+      <span>{label}</span>
+      <input
+        type="range"
+        min={0}
+        max={90}
+        step={5}
+        value={Math.round(value * 100)}
+        onChange={(e) => onChange(Number(e.target.value) / 100)}
+      />
+      <span className="secvalue">%{Math.round(value * 100)}</span>
+    </label>
+  );
+}
+
 interface Props {
   input: CalcInput;
   ev: Evaluation;
+  /** Tüp odasında çizilen tüp sayısı; ortak grupta grubun tamamı. */
+  bankCount: number;
   set: (p: Partial<CalcInput>) => void;
   discharged: boolean;
   onDischarge: () => void;
 }
 
 /** 3D görünüm ve ayarları; buradaki hiçbir seçim hesaba girmez. */
-export default function ScenePanel({ input, ev, set, discharged, onDischarge }: Props) {
+export default function ScenePanel({ input, ev, bankCount, set, discharged, onDischarge }: Props) {
   const { gas, cylinder: cylSelected } = ev;
   const cylCount = ev.ok ? ev.count : 0;
   const [settings, setSettings] = useState(false);
@@ -33,6 +53,9 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
   const [roomChoice, setRoomChoice] = useState<RoomKind | 'auto'>('auto');
   const autoRoom = roomKindForHazard(input.hazard) ?? 'pano';
   const [roof, setRoof] = useState(true);
+  const [transparency, setTransparency] = useState(0);
+  // döşeme altı borular ilk açılışta da görünsün
+  const [floorTransparency, setFloorTransparency] = useState(0.7);
   const [people, setPeople] = useState(true);
   const [view, setView] = useState<{ id: SceneView; nonce: number }>({ id: 'genel', nonce: 0 });
   const [sectionAxis, setSectionAxis] = useState<SectionAxis>('off');
@@ -118,6 +141,21 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
             </>
           )}
         </div>
+        <div className="secrow">
+          <Transparency label="Duvar, tavan ve çatı saydamlığı" value={transparency} onChange={setTransparency} />
+          {input.floorVoid?.protected && (
+            <Transparency
+              label="Yükseltilmiş döşeme saydamlığı"
+              value={floorTransparency}
+              onChange={setFloorTransparency}
+            />
+          )}
+        </div>
+        {input.floorVoid && !input.floorVoid.protected && (
+          <p className="muted">
+            Döşeme altı “Aynı sistemle korunuyor” işaretli olmadığı için bu boşluğa boru ve nozul çizilmez.
+          </p>
+        )}
         <NumberField
           label="Duvar kalınlığı (m)"
           value={input.wallT ?? 0.2}
@@ -129,6 +167,9 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
           Mahal tipi ve içindeki donanım, tüp odası, çatı, kapılar, aydınlatma ve personel temsilidir; yerleşimleri ve
           hacimleri hesaba girmez. Katı ekipman hacmini “Geçirimsiz hacim” alanına yazın.
         </p>
+        {input.notch && (
+          <p className="muted">Eksik köşe 3D'de arka sağda dolu blok olarak çizilir; gerçek yönü farklı olabilir.</p>
+        )}
         <p className="orbithint">Fare ile sürükleyin: döndür · tekerlek: yakınlaştır · sağ tık / iki parmak: kaydır.</p>
       </div>
       <SceneErrorBoundary>
@@ -137,12 +178,13 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
             L={input.L}
             W={input.W}
             H={input.H}
+            corner={input.notch}
             floorH={input.floorVoid?.heightM ?? 0}
             floorOn={!!input.floorVoid?.protected}
             ceilH={input.ceilingVoid?.heightM ?? 0}
             ceilOn={!!input.ceilingVoid?.protected}
             cylId={cylSelected.id}
-            cylCount={cylCount}
+            cylCount={bankCount}
             category={gas.category}
             ventAreaM2={ev.ok ? (ev.result.ventAreaM2 ?? 0) : 0}
             wallT={input.wallT ?? 0.2}
@@ -150,6 +192,8 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
             equipment={equipment}
             roomKind={roomChoice === 'auto' ? autoRoom : roomChoice}
             roof={roof}
+            transparency={transparency}
+            floorTransparency={input.floorVoid?.protected ? floorTransparency : 0}
             people={people}
             occupied={input.occupied}
             view={view.id}
@@ -168,7 +212,8 @@ export default function ScenePanel({ input, ev, set, discharged, onDischarge }: 
             {cylSelected.label} × {cylCount} adet
           </b>{' '}
           · şematik, akış hesabının yerine geçmez.
-          {cylCount > MAX_DRAWN_CYLINDERS && ` Çizimde ilk ${MAX_DRAWN_CYLINDERS} tüp gösterilir.`}
+          {bankCount > cylCount && ` Tüp odasında ortak grubun ${bankCount} tüpü çizilir.`}
+          {bankCount > MAX_DRAWN_CYLINDERS && ` Çizimde ilk ${MAX_DRAWN_CYLINDERS} tüp gösterilir.`}
         </p>
       )}
       <p className="muted legend">

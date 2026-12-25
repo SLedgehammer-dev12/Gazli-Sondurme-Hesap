@@ -121,6 +121,9 @@ sessizce "kontrol edilemedi" der — otomatik güncelleme yapılmaz, indirme kul
 - `src/App.tsx` – sayfa düzeni: solda girdiler (`ProjectCard`, `GasCard`, `RoomCard`, `CylinderCard`), sağda sabit
   sonuç (`ResultSummary`) ve sekmeler (3D, hesap ve uyarılar, senaryolar, proje özeti)
 - `src/lib/evaluate.ts` – bir girdinin sonucu + tüp adedi + güvenlik özeti; form, senaryo, mahal listesi ve rapor ortak kullanır
+- `src/lib/plan.ts`, `src/lib/dxf.ts`, `src/components/PlanDrawing.tsx` – ölçülü 2D plan ve DXF; yerleşim 3D ile ortaktır
+- `src/components/GasComparison.tsx` – seçili mahal için bütün gazlar
+- `src/lib/banks.ts` – yön vanalı ortak tüp grubu, yedek ve proje tüp toplamı
 - `src/store/projectFile.ts` – proje dosyası (.json) biçimi ve doğrulaması; `useStore.ts` – form, mahaller, geri alma
 - `electron/` – masaüstü kabuğu (`main.cjs`, `preload.cjs`); `electron-builder.yml` – paketleme;
   `build/` – uygulama ikonları (png/icns/ico)

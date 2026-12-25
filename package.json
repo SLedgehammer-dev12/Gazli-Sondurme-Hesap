@@ -1,7 +1,7 @@
 {
   "name": "gazli-sondurme-hesap",
   "private": true,
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "NFPA 2001 / EN 15004 / ISO 14520 ve NFPA 12 tabanlı gazlı söndürme (total flooding) ön hesap aracı",
   "license": "MIT",
   "author": "SLedgehammer-dev12",

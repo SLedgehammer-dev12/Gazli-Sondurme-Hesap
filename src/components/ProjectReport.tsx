@@ -1,3 +1,4 @@
+import { bankCountFor } from '../lib/banks';
 import { evaluate } from '../lib/evaluate';
 import type { ProjectInfo, Room, Scenario } from '../store/useStore';
 import { gasRef, STANDARDS } from './GasCard';
@@ -10,20 +11,20 @@ interface Props {
   rooms: Room[];
   activeRoom: number;
   scenarios: Scenario[];
+  reserve: number;
   /** Formda okunamayan alan varsa seçili mahalin sonucu yazdırılmaz. */
   activeError: string | null;
 }
 
 /** Yazdırılan belge: çok mahalli projede özet sayfası, ardından her mahalin raporu. */
-export default function ProjectReport({ project, rooms, activeRoom, scenarios, activeError }: Props) {
+export default function ProjectReport({ project, rooms, activeRoom, scenarios, reserve, activeError }: Props) {
   const generatedAt = new Date().toLocaleString('tr-TR');
-  const valid = rooms.filter((r) => r.id !== activeRoom || activeError === null);
   return (
     <>
       {rooms.length > 1 && (
         <div className="report">
           <h1>{project.name || 'Gazlı söndürme projesi'}: mahal özeti</h1>
-          <ProjectSummary rooms={valid} />
+          <ProjectSummary rooms={rooms} reserve={reserve} invalidRoom={activeError === null ? null : activeRoom} />
         </div>
       )}
       {rooms.map((room) => {
@@ -43,6 +44,7 @@ export default function ProjectReport({ project, rooms, activeRoom, scenarios, a
             key={room.id}
             project={project}
             roomName={room.name}
+            bank={room.bank}
             scenarios={active ? scenarios : []}
             input={room.input}
             gas={ev.gas}
@@ -52,6 +54,8 @@ export default function ProjectReport({ project, rooms, activeRoom, scenarios, a
             result={ev.result}
             cylOptions={ev.options}
             cylCount={ev.count}
+            cylFill={ev.fill}
+            bankCount={bankCountFor(rooms, room.id, ev)}
             cylSelectedLabel={ev.cylinder.label}
             generatedAt={generatedAt}
           />

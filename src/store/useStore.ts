@@ -9,8 +9,10 @@ import {
   MAX_SCENARIOS,
   parseProject,
   sanitizeProject,
+  sanitizeReserve,
   sanitizeRooms,
   sanitizeScenarios,
+  type BankId,
   type ProjectData,
   type ProjectInfo,
   type Room,
@@ -70,6 +72,8 @@ interface State extends Saved {
   addRoom: () => void;
   selectRoom: (id: number) => void;
   renameRoom: (name: string) => void;
+  setBank: (id: number, bank: BankId | undefined) => void;
+  setReserve: (reserve: number) => void;
   /** Seçili mahali siler; son mahal silinmez. */
   removeRoom: () => void;
   newProject: () => void;
@@ -89,6 +93,7 @@ const saved = (s: Saved): Saved => ({
   activeRoom: s.activeRoom,
   scenarios: s.scenarios,
   project: s.project,
+  reserve: s.reserve,
 });
 
 /** Formu dışarıdan yenileyen işlemlerin ortak alanları. */
@@ -102,6 +107,7 @@ export const useStore = create<State>()(
       activeRoom: 1,
       scenarios: [],
       project: emptyProject,
+      reserve: 0,
       setProject: (p) => set((s) => ({ project: { ...s.project, ...p } })),
       discharged: false,
       notices: [],
@@ -158,7 +164,7 @@ export const useStore = create<State>()(
               ...s.scenarios,
               {
                 id: Math.max(Date.now(), ...s.scenarios.map((x) => x.id + 1)),
-                label: `${s.input.gasId} · ${s.input.standard} · ${hazardText(s.input)} · ${s.input.L}×${s.input.W}×${s.input.H}m${vs ? ` +${vs}` : ''}`,
+                label: `${s.input.gasId} · ${s.input.standard} · ${hazardText(s.input)} · ${s.input.L}×${s.input.W}×${s.input.H}m${s.input.notch ? ' (L biçimli)' : ''}${vs ? ` +${vs}` : ''}`,
                 input: { ...s.input },
               },
             ],
@@ -204,6 +210,8 @@ export const useStore = create<State>()(
         }),
       renameRoom: (name) =>
         set((s) => ({ rooms: s.rooms.map((r) => (r.id === s.activeRoom ? { ...r, name: name.slice(0, 120) } : r)) })),
+      setBank: (id, bank) => set((s) => ({ rooms: s.rooms.map((r) => (r.id === id ? { ...r, bank } : r)) })),
+      setReserve: (reserve) => set({ reserve }),
       removeRoom: () =>
         set((s) => {
           if (s.rooms.length < 2) return {};
@@ -225,6 +233,7 @@ export const useStore = create<State>()(
             ...refreshed(s),
             undo: { ...saved(s), message: 'Yeni proje açıldı.' },
             project: emptyProject,
+            reserve: 0,
             scenarios: [],
             rooms: [room],
             activeRoom: room.id,
@@ -267,6 +276,7 @@ export const useStore = create<State>()(
           activeRoom: (rooms[index] ?? rooms[0]).id,
           scenarios: sanitizeScenarios(p.scenarios),
           project: sanitizeProject(p.project),
+          reserve: sanitizeReserve(p.reserve),
         };
       },
     },

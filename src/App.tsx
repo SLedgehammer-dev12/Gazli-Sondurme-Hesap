@@ -4,6 +4,8 @@ import CylinderCard from './components/CylinderCard';
 import { AppErrorBoundary } from './components/ErrorBoundaries';
 import GasCard from './components/GasCard';
 import { FormValidityContext } from './components/NumberField';
+import PlanDrawing from './components/PlanDrawing';
+import GasComparison from './components/GasComparison';
 import ProjectCard from './components/ProjectCard';
 import ProjectSummary from './components/ProjectSummary';
 import ProjectReport from './components/ProjectReport';
@@ -14,13 +16,14 @@ import ScenarioTable from './components/ScenarioTable';
 import ScenePanel from './components/ScenePanel';
 import Tabs from './components/Tabs';
 import Toast from './components/Toast';
+import { bankCountFor } from './lib/banks';
 import { evaluate, verdict } from './lib/evaluate';
 import { checkForUpdate, type UpdateInfo } from './lib/update';
 import { APP_VERSION } from './lib/version';
 import { currentRooms, MAX_SCENARIOS, useStore } from './store/useStore';
 import './index.css';
 
-type TabId = '3d' | 'hesap' | 'senaryo' | 'proje';
+type TabId = '3d' | 'plan' | 'gazlar' | 'hesap' | 'senaryo' | 'proje';
 
 function UpdateNotice({ update }: { update: UpdateInfo }) {
   return (
@@ -86,6 +89,9 @@ function AppInner() {
     selectRoom,
     renameRoom,
     removeRoom,
+    setBank,
+    setReserve,
+    reserve,
     addScenario,
     removeScenario,
     loadScenario,
@@ -116,6 +122,8 @@ function AppInner() {
   }, []);
   const validity = useMemo(() => ({ report: reportField, formVersion }), [reportField, formVersion]);
   const problems = Object.entries(fieldErrors).map(([id, message]) => ({ id, message }));
+  const bankCount = bankCountFor(rooms, activeRoom, ev);
+  const invalidRoom = problems.length > 0 ? activeRoom : null;
   /** Ekrandaki alanlarla tutarlı, geçerli sonuç; yoksa null. */
   const shown = problems.length === 0 && ev.ok ? ev : null;
 
@@ -190,7 +198,7 @@ function AppInner() {
               <a href="#sec5">5 3D</a>
             </nav>
 
-            <ProjectCard />
+            <ProjectCard invalidRoom={invalidRoom} />
             <GasCard input={input} gas={ev.gas} set={set} setStandard={setStandard} />
             <RoomCard
               name={roomName}
@@ -229,10 +237,20 @@ function AppInner() {
                       <ScenePanel
                         input={input}
                         ev={ev}
+                        bankCount={bankCount}
                         set={set}
                         discharged={discharged}
                         onDischarge={toggleDischarge}
                       />
+                    ),
+                  },
+                  {
+                    id: 'plan',
+                    label: '2D plan',
+                    content: shown ? (
+                      <PlanDrawing input={input} cylId={shown.cylinder.id} bankCount={bankCount} fileName={roomName} />
+                    ) : (
+                      <p className="muted">Geçerli bir sonuç yok.</p>
                     ),
                   },
                   {
@@ -243,6 +261,17 @@ function AppInner() {
                     ) : (
                       <p className="muted">Geçerli bir sonuç yok.</p>
                     ),
+                  },
+                  {
+                    id: 'gazlar',
+                    label: 'Gaz karşılaştırma',
+                    // kapalıyken her tuşta bütün gazlar hesaplanmasın
+                    content:
+                      tab !== 'gazlar' ? null : problems.length > 0 ? (
+                        <p className="muted">Formda geçersiz giriş var; düzeltilince tablo gelir.</p>
+                      ) : (
+                        <GasComparison input={input} onSelect={(gasId) => set({ gasId })} />
+                      ),
                   },
                   {
                     id: 'senaryo',
@@ -261,7 +290,14 @@ function AppInner() {
                         {
                           id: 'proje' as const,
                           label: `Proje özeti (${rooms.length} mahal)`,
-                          content: <ProjectSummary rooms={rooms} onSelect={selectRoom} />,
+                          content: (
+                            <ProjectSummary
+                              rooms={rooms}
+                              reserve={reserve}
+                              invalidRoom={invalidRoom}
+                              actions={{ select: selectRoom, setBank, setReserve }}
+                            />
+                          ),
                         },
                       ]
                     : []),
@@ -311,6 +347,7 @@ function AppInner() {
           rooms={rooms}
           activeRoom={activeRoom}
           scenarios={scenarios}
+          reserve={reserve}
           activeError={problems.map((p) => p.message).join('; ') || null}
         />
       )}
